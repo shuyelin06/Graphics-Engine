@@ -51,9 +51,9 @@ class LoggingHandler
     std::mutex fileLock;
 };
 
-// Open file in append mode
+// Open file in truncate mode so each session starts with a fresh log
 LoggingHandler::LoggingHandler(const std::string& filePath)
-    : outFile(filePath, std::ios::app)
+    : outFile(filePath, std::ios::out | std::ios::trunc)
     , fileLock()
 {
 }

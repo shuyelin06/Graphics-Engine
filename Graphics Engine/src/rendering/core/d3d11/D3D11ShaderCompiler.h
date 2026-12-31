@@ -16,6 +16,7 @@ namespace Graphics
 {
 
 struct ShaderConfig;
+struct IncludeTimestampInfo;
 
 // ShaderManager Class:
 // Manages shaders for the engine. Provides methods to create shaders,
@@ -56,10 +57,15 @@ class D3D11ShaderCompiler
   private:
     // Helper functions for compiling and building vertex and pixel shaders
     bool createVertexShader(const ShaderConfig& config,
+                            const IncludeTimestampInfo& include_info,
                             VertexShaderStore& store);
-    bool createPixelShader(const ShaderConfig& config, PixelShaderStore& store);
+    bool createPixelShader(const ShaderConfig& config,
+                           const IncludeTimestampInfo& include_info,
+                           PixelShaderStore& store);
 
-    ID3DBlob* compileShaderBlob(ShaderType type, const ShaderConfig& config);
+    ID3DBlob* compileShaderBlob(ShaderType type,
+                                const ShaderConfig& config,
+                                const IncludeTimestampInfo& include_info);
 };
 
 } // namespace Graphics

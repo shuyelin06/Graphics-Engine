@@ -1,11 +1,13 @@
 #include "D3D11ShaderCompiler.h"
 
+#include <assert.h>
 #include <filesystem>
+#include <optional>
 #include <stdio.h>
 #include <string.h>
+#include <string_view>
 
-#include <assert.h>
-#include <optional>
+#include "util/Logging.h"
 
 constexpr bool ALLOW_CACHING = true;
 
@@ -16,6 +18,121 @@ namespace Graphics
 
 static const std::string cache_folder = "bin_shaders/";
 static const std::string shader_folder = "shaders/";
+
+struct IncludeTimestampInfo
+{
+    bool valid = false;
+    std::optional<std::filesystem::file_time_type> latest_write_time;
+};
+
+static const char* ShaderTypeName(ShaderType type)
+{
+    switch (type)
+    {
+    case Vertex:
+        return "VS";
+    case Pixel:
+        return "PS";
+    }
+    return "Unknown";
+}
+
+static std::string FormatPins(const std::vector<std::string>& pins)
+{
+    if (pins.empty())
+        return "none";
+
+    std::string result;
+    for (size_t i = 0; i < pins.size(); ++i)
+    {
+        if (i > 0)
+            result += ", ";
+        result += pins[i];
+    }
+    return result;
+}
+
+static std::string_view TrimBlobMessage(ID3DBlob* blob)
+{
+    if (!blob || !blob->GetBufferPointer() || blob->GetBufferSize() == 0)
+        return {};
+
+    std::string_view text(static_cast<const char*>(blob->GetBufferPointer()),
+                          blob->GetBufferSize());
+    const size_t null_pos = text.find('\0');
+    if (null_pos != std::string_view::npos)
+        text = text.substr(0, null_pos);
+
+    while (!text.empty() && (text.back() == '\n' || text.back() == '\r'))
+        text.remove_suffix(1);
+    return text;
+}
+
+static IncludeTimestampInfo GetLatestIncludeWriteTime()
+{
+    const std::filesystem::path include_dir =
+        std::filesystem::path(shader_folder) / "include";
+
+    std::error_code ec;
+    if (!std::filesystem::exists(include_dir, ec))
+    {
+        if (ec)
+        {
+            PRINTLOG("Shader cache disabled: failed to inspect include "
+                     "directory '{}': {}",
+                     include_dir.string(), ec.message());
+            return {false, std::nullopt};
+        }
+        return {true, std::nullopt};
+    }
+
+    std::optional<std::filesystem::file_time_type> latest_time;
+    std::filesystem::recursive_directory_iterator it(include_dir, ec);
+    if (ec)
+    {
+        PRINTLOG("Shader cache disabled: failed to iterate include directory "
+                 "'{}': {}",
+                 include_dir.string(), ec.message());
+        return {false, std::nullopt};
+    }
+
+    for (const auto end = std::filesystem::recursive_directory_iterator();
+         it != end; it.increment(ec))
+    {
+        if (ec)
+        {
+            PRINTLOG("Shader cache disabled: error iterating include "
+                     "directory '{}': {}",
+                     include_dir.string(), ec.message());
+            return {false, std::nullopt};
+        }
+
+        const bool is_file = it->is_regular_file(ec);
+        if (ec)
+        {
+            PRINTLOG("Shader cache disabled: failed to inspect include entry "
+                     "'{}': {}",
+                     it->path().string(), ec.message());
+            return {false, std::nullopt};
+        }
+        if (!is_file)
+            continue;
+
+        const auto write_time = it->last_write_time(ec);
+        if (ec)
+        {
+            PRINTLOG("Shader cache disabled: failed to read timestamp of "
+                     "'{}': {}",
+                     it->path().string(), ec.message());
+            return {false, std::nullopt};
+        }
+
+        if (!latest_time.has_value() || write_time > *latest_time)
+            latest_time = write_time;
+    }
+
+    return {true, latest_time};
+}
 
 D3D11ShaderCompiler::D3D11ShaderCompiler(ID3D11Device* _device)
 {
@@ -128,23 +245,37 @@ bool D3D11ShaderCompiler::initializeShaders()
         // ...
     };
 
+    const IncludeTimestampInfo include_info = GetLatestIncludeWriteTime();
+
     bool success = true;
+    size_t failed_count = 0;
 
     for (const ShaderConfig& config : shaders)
     {
-        if (!success)
-            break;
+        const bool compiled =
+            (config.shader_type == Vertex)
+                ? createVertexShader(config, include_info, vertex_shaders_new)
+                : createPixelShader(config, include_info, pixel_shaders_new);
 
-        if (config.shader_type == Vertex)
-            success = success && createVertexShader(config, vertex_shaders_new);
-        else
-            success = success && createPixelShader(config, pixel_shaders_new);
+        if (!compiled)
+        {
+            success = false;
+            failed_count++;
+        }
     }
 
     if (success)
     {
         vertex_shaders = std::move(vertex_shaders_new);
         pixel_shaders = std::move(pixel_shaders_new);
+        PRINTLOG("Shaders initialized ({} vertex, {} pixel)",
+                 vertex_shaders.size(), pixel_shaders.size());
+    }
+    else
+    {
+        PRINTLOG("Shader initialization failed: {}/{} shaders failed to "
+                 "compile",
+                 failed_count, shaders.size());
     }
 
     return success;
@@ -174,17 +305,38 @@ class ShaderIncludeHandler : public ID3DInclude
             const std::string path =
                 shader_folder + "include/" + std::string(file_name);
             FILE* file = fopen(path.c_str(), "rb");
-            assert(file != NULL);
+            if (file == NULL)
+            {
+                PRINTLOG("Shader include file not found: {}", path);
+                return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
+            }
 
             // Read file size
-            UINT file_size = (UINT)std::filesystem::file_size(path);
+            std::error_code ec;
+            const auto raw_file_size = std::filesystem::file_size(path, ec);
+            if (ec)
+            {
+                fclose(file);
+                PRINTLOG("Failed to query size of shader include '{}': {}",
+                         path, ec.message());
+                return E_FAIL;
+            }
+
+            const UINT file_size = static_cast<UINT>(raw_file_size);
             uint8_t* read_data = new uint8_t[file_size];
-            fread(read_data, 1, file_size, file);
+            const size_t bytes_read = fread(read_data, 1, file_size, file);
+            fclose(file);
+
+            if (bytes_read != file_size)
+            {
+                delete[] read_data;
+                PRINTLOG("Failed to read shader include '{}' ({}/{} bytes)",
+                         path, bytes_read, file_size);
+                return E_FAIL;
+            }
 
             *size = file_size;
             *data = read_data;
-
-            fclose(file);
 
             return S_OK;
         }
@@ -194,7 +346,7 @@ class ShaderIncludeHandler : public ID3DInclude
 
     HRESULT Close(LPCVOID data) noexcept override
     {
-        delete[] data;
+        delete[] static_cast<const uint8_t*>(data);
         return S_OK;
     }
 };
@@ -226,8 +378,10 @@ D3D11PixelShader* D3D11ShaderCompiler::getPixelShader(const char* name)
 // CompileShaderBlob:
 // Compiles a file into a shader blob. Used in the creation of vertex
 // and pixel shaders.
-ID3DBlob* D3D11ShaderCompiler::compileShaderBlob(ShaderType type,
-                                                 const ShaderConfig& config)
+ID3DBlob*
+D3D11ShaderCompiler::compileShaderBlob(ShaderType type,
+                                       const ShaderConfig& config,
+                                       const IncludeTimestampInfo& include_info)
 {
     ID3DBlob* compiled_blob = NULL;
 
@@ -235,6 +389,16 @@ ID3DBlob* D3D11ShaderCompiler::compileShaderBlob(ShaderType type,
     const std::string shader_path = shader_folder + config.source_file;
     const std::wstring shader_path_w =
         std::wstring(shader_path.begin(), shader_path.end());
+
+    std::error_code ec;
+    if (!std::filesystem::exists(shader_path, ec) || ec)
+    {
+        PRINTLOG("Shader source file not found [{} '{}']: {} (entry: {}, "
+                 "pins: {})",
+                 ShaderTypeName(type), config.shader_name, shader_path,
+                 config.entry_point, FormatPins(config.pins));
+        return nullptr;
+    }
 
     std::string cached_blob_path =
         cache_folder + config.source_file + "--" + config.entry_point;
@@ -248,21 +412,41 @@ ID3DBlob* D3D11ShaderCompiler::compileShaderBlob(ShaderType type,
     const std::wstring cached_blob_path_w =
         std::wstring(cached_blob_path.begin(), cached_blob_path.end());
 
-    if (std::filesystem::exists(cached_blob_path) && ALLOW_CACHING)
+    if (ALLOW_CACHING && include_info.valid &&
+        std::filesystem::exists(cached_blob_path, ec) && !ec)
     {
-        // If the blob was last modified after the shader, then it is the most
-        // up-to-date blob for the shader and we don't need to recompile.
-        auto blob_last_modified =
-            std::filesystem::last_write_time(cached_blob_path);
-        auto shader_last_modified =
-            std::filesystem::last_write_time(shader_path);
+        // If the blob was last modified after both the shader source and all
+        // shader includes, then it is up-to-date and we don't need to
+        // recompile.
+        const auto blob_last_modified =
+            std::filesystem::last_write_time(cached_blob_path, ec);
+        std::error_code shader_ec;
+        const auto shader_last_modified =
+            std::filesystem::last_write_time(shader_path, shader_ec);
 
-        if (blob_last_modified >= shader_last_modified)
+        if (!ec && !shader_ec)
         {
-            D3DReadFileToBlob(cached_blob_path_w.c_str(), &compiled_blob);
+            auto latest_source_modified = shader_last_modified;
+            if (include_info.latest_write_time.has_value() &&
+                *include_info.latest_write_time > latest_source_modified)
+            {
+                latest_source_modified = *include_info.latest_write_time;
+            }
 
-            if (compiled_blob != NULL)
-                return compiled_blob;
+            if (blob_last_modified >= latest_source_modified)
+            {
+                const HRESULT read_result = D3DReadFileToBlob(
+                    cached_blob_path_w.c_str(), &compiled_blob);
+
+                if (SUCCEEDED(read_result) && compiled_blob != NULL)
+                    return compiled_blob;
+
+                if (compiled_blob != NULL)
+                {
+                    compiled_blob->Release();
+                    compiled_blob = NULL;
+                }
+            }
         }
     }
 
@@ -317,10 +501,17 @@ ID3DBlob* D3D11ShaderCompiler::compileShaderBlob(ShaderType type,
     // Error handling
     if (FAILED(result))
     {
-        // Print error if message exists
+        PRINTLOG("Shader compile failed [{} '{}']: {} (entry: {}, target: {}, "
+                 "pins: {}, HRESULT: 0x{:08X})",
+                 ShaderTypeName(type), config.shader_name, shader_path,
+                 config.entry_point, compiler_target, FormatPins(config.pins),
+                 static_cast<uint32_t>(result));
+
         if (error_blob)
         {
-            OutputDebugStringA((char*)error_blob->GetBufferPointer());
+            const std::string_view message = TrimBlobMessage(error_blob);
+            if (!message.empty())
+                PRINTLOG("{}", message);
             error_blob->Release();
         }
         // Release shader blob if allocated
@@ -332,17 +523,52 @@ ID3DBlob* D3D11ShaderCompiler::compileShaderBlob(ShaderType type,
         return nullptr;
     }
 
+    // Log and release compiler warnings if present
+    if (error_blob)
+    {
+        const std::string_view warnings = TrimBlobMessage(error_blob);
+        if (!warnings.empty())
+        {
+            PRINTLOG("Shader compile warnings [{} '{}']: {} (entry: {}, "
+                     "pins: {})\n{}",
+                     ShaderTypeName(type), config.shader_name, shader_path,
+                     config.entry_point, FormatPins(config.pins), warnings);
+        }
+        error_blob->Release();
+    }
+
     // Cache blob so that we don't have to recompile in the future
-    D3DWriteBlobToFile(compiled_blob, cached_blob_path_w.c_str(), true);
+    const std::filesystem::path cache_parent =
+        std::filesystem::path(cached_blob_path).parent_path();
+    if (!cache_parent.empty())
+    {
+        std::error_code dir_ec;
+        std::filesystem::create_directories(cache_parent, dir_ec);
+        if (dir_ec)
+        {
+            PRINTLOG("Failed to create shader cache directory '{}': {}",
+                     cache_parent.string(), dir_ec.message());
+        }
+    }
+
+    const HRESULT write_result =
+        D3DWriteBlobToFile(compiled_blob, cached_blob_path_w.c_str(), true);
+    if (FAILED(write_result))
+    {
+        PRINTLOG("Failed to write shader cache blob '{}' (HRESULT: 0x{:08X})",
+                 cached_blob_path, static_cast<uint32_t>(write_result));
+    }
 
     return compiled_blob;
 }
 
-bool D3D11ShaderCompiler::createVertexShader(const ShaderConfig& config,
-                                             VertexShaderStore& store)
+bool D3D11ShaderCompiler::createVertexShader(
+    const ShaderConfig& config,
+    const IncludeTimestampInfo& include_info,
+    VertexShaderStore& store)
 {
     // Obtain shader blob
-    ID3DBlob* shader_blob = compileShaderBlob(Vertex, config);
+    ID3DBlob* shader_blob = compileShaderBlob(Vertex, config, include_info);
     if (!shader_blob)
         return false;
 
@@ -430,19 +656,34 @@ bool D3D11ShaderCompiler::createVertexShader(const ShaderConfig& config,
         input_desc.push_back(desc);
     }
 
-    device->CreateInputLayout(input_desc.data(), (UINT)input_desc.size(),
-                              shader_blob->GetBufferPointer(),
-                              shader_blob->GetBufferSize(), &inputLayout);
-    if (!inputLayout)
+    const HRESULT layout_result =
+        device->CreateInputLayout(input_desc.data(), (UINT)input_desc.size(),
+                                  shader_blob->GetBufferPointer(),
+                                  shader_blob->GetBufferSize(), &inputLayout);
+    if (FAILED(layout_result) || !inputLayout)
+    {
+        PRINTLOG("Failed to create input layout for vertex shader '{}' ({}, "
+                 "HRESULT: 0x{:08X})",
+                 config.shader_name, config.source_file,
+                 static_cast<uint32_t>(layout_result));
+        shader_blob->Release();
         return false;
+    }
 
     // Create vertex shader
     ID3D11VertexShader* vertexShader = NULL;
-    device->CreateVertexShader(shader_blob->GetBufferPointer(),
-                               shader_blob->GetBufferSize(), NULL,
-                               &vertexShader);
-    if (!vertexShader)
+    const HRESULT vs_result = device->CreateVertexShader(
+        shader_blob->GetBufferPointer(), shader_blob->GetBufferSize(), NULL,
+        &vertexShader);
+    if (FAILED(vs_result) || !vertexShader)
+    {
+        PRINTLOG("Failed to create vertex shader '{}' ({}, HRESULT: 0x{:08X})",
+                 config.shader_name, config.source_file,
+                 static_cast<uint32_t>(vs_result));
+        inputLayout->Release();
+        shader_blob->Release();
         return false;
+    }
 
     shader_blob->Release(); // Free shader blob memory
 
@@ -455,22 +696,31 @@ bool D3D11ShaderCompiler::createVertexShader(const ShaderConfig& config,
 
 // CreatePixelShader:
 // Creates a pixel shader and adds it to the array of pixel shaders
-bool D3D11ShaderCompiler::createPixelShader(const ShaderConfig& config,
-                                            PixelShaderStore& store)
+bool D3D11ShaderCompiler::createPixelShader(
+    const ShaderConfig& config,
+    const IncludeTimestampInfo& include_info,
+    PixelShaderStore& store)
 {
     assert(config.input_layout.empty());
 
     // Obtain shader blob
-    ID3DBlob* shader_blob = compileShaderBlob(Pixel, config);
+    ID3DBlob* shader_blob = compileShaderBlob(Pixel, config, include_info);
     if (!shader_blob)
         return false;
 
     // Create pixel shader
     ID3D11PixelShader* pixelShader = NULL;
-    device->CreatePixelShader(shader_blob->GetBufferPointer(),
-                              shader_blob->GetBufferSize(), NULL, &pixelShader);
-    if (!pixelShader)
+    const HRESULT ps_result = device->CreatePixelShader(
+        shader_blob->GetBufferPointer(), shader_blob->GetBufferSize(), NULL,
+        &pixelShader);
+    if (FAILED(ps_result) || !pixelShader)
+    {
+        PRINTLOG("Failed to create pixel shader '{}' ({}, HRESULT: 0x{:08X})",
+                 config.shader_name, config.source_file,
+                 static_cast<uint32_t>(ps_result));
+        shader_blob->Release();
         return false;
+    }
 
     // Free shader blob memory
     shader_blob->Release();

@@ -174,7 +174,7 @@ TEST_F(LoggingTest, LoggingAfterShutdownIsNoOp)
     ExpectSessionEndLine(lines[2]);
 }
 
-TEST_F(LoggingTest, AppendsAcrossSessions)
+TEST_F(LoggingTest, TruncatesExistingFileOnInitialize)
 {
     InitLog(logFile);
     PRINTLOG("session 1");
@@ -185,13 +185,10 @@ TEST_F(LoggingTest, AppendsAcrossSessions)
     ShutdownLog();
 
     const auto lines = ReadLines(logFile);
-    ASSERT_EQ(lines.size(), 6u);
+    ASSERT_EQ(lines.size(), 3u);
     ExpectSessionStartLine(lines[0]);
-    EXPECT_EQ(StripAndVerifyTimestamp(lines[1]), "session 1");
+    EXPECT_EQ(StripAndVerifyTimestamp(lines[1]), "session 2");
     ExpectSessionEndLine(lines[2]);
-    ExpectSessionStartLine(lines[3]);
-    EXPECT_EQ(StripAndVerifyTimestamp(lines[4]), "session 2");
-    ExpectSessionEndLine(lines[5]);
 }
 
 TEST_F(LoggingTest, InvalidFilePathIsGracefulNoOp)
