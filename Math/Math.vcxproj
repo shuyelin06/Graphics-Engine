@@ -194,6 +194,7 @@
   <ItemGroup>
     <ClInclude Include="include\core\DynamicBitset.h" />
     <ClInclude Include="include\core\SlotMap.h" />
+    <ClInclude Include="include\util\Logging.h" />
     <ClInclude Include="src\dependencies\external\imconfig.h" />
     <ClInclude Include="include\math\AABB.h" />
     <ClInclude Include="include\math\CFrame.h" />
@@ -237,6 +238,7 @@
     <ClCompile Include="src\math\QuickHull.cpp" />
     <ClCompile Include="src\math\Transform.cpp" />
     <ClCompile Include="src\math\Triangle.cpp" />
+    <ClCompile Include="src\util\Logging.cpp" />
     <ClCompile Include="src\util\Profiling.cpp" />
     <ClCompile Include="src\util\RenderDoc.cpp" />
     <ClCompile Include="src\math\Vector2.cpp" />

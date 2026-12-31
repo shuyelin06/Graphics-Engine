@@ -1,3 +1,4 @@
 .vs
 bin/
 Graphics Engine/bin_shaders/
+*.log

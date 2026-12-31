@@ -34,9 +34,13 @@ $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 function Find-MSBuild {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (Test-Path $vswhere) {
-        $found = & $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' 2>$null | Select-Object -First 1
-        if ($found -and (Test-Path $found)) {
-            return $found
+        # Prefer 64-bit MSBuild (amd64) to match the 64-bit Visual Studio IDE
+        # (VCToolArchitecture=Native64Bit) so IDE and CLI builds share intermediates.
+        foreach ($pattern in @('MSBuild\Current\Bin\amd64\MSBuild.exe', 'MSBuild\**\Bin\MSBuild.exe')) {
+            $found = & $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -find $pattern 2>$null | Select-Object -First 1
+            if ($found -and (Test-Path $found)) {
+                return $found
+            }
         }
     }
 
@@ -47,8 +51,12 @@ function Find-MSBuild {
     $candidates = foreach ($root in $roots) {
         if (Test-Path $root) {
             Get-ChildItem -Path $root -Filter 'MSBuild.exe' -Recurse -ErrorAction SilentlyContinue |
-                Where-Object { $_.FullName -match 'MSBuild\\Current\\Bin\\MSBuild\.exe$' }
+                Where-Object { $_.FullName -match 'MSBuild\\Current\\Bin\\(amd64\\)?MSBuild\.exe$' }
         }
+    }
+    $amd64Best = $candidates | Where-Object { $_.FullName -match '\\amd64\\MSBuild\.exe$' } | Sort-Object FullName -Descending | Select-Object -First 1
+    if ($amd64Best) {
+        return $amd64Best.FullName
     }
     $best = $candidates | Sort-Object FullName -Descending | Select-Object -First 1
     if ($best) {
@@ -77,11 +85,14 @@ $msbuildPlatform = if ($Project -eq 'All' -and $Platform -eq 'Win32') { 'x86' } 
 
 # /m:1 /nr:false avoids PDB write collisions (C1041) across parallel CL batches without /FS
 # and avoids lingering MSBuild worker processes.
+# PreferredToolArchitecture=x64 ensures VCToolArchitecture=Native64Bit matches the 64-bit VS IDE
+# so IDE and CLI builds reuse the same intermediates without forcing full rebuilds.
 $argsList = @(
     $targetFile,
     "/t:$Target",
     "/p:Configuration=$Config",
     "/p:Platform=$msbuildPlatform",
+    '/p:PreferredToolArchitecture=x64',
     '/m:1',
     '/nr:false',
     "/v:$Verbosity",

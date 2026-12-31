@@ -47,6 +47,7 @@
 
 #include "core/JobGraph.h"
 
+#include "util/Logging.h"
 #include "util/Profiling.h"
 
 // --- TEST
@@ -72,7 +73,7 @@ int WINAPI wWinMain(HINSTANCE hInstance,
                     PWSTR pCmdLine,
                     int nCmdShow)
 {
-    // Initialize RenderDoc (if enabled)
+    Logging::InitializeLogging("Engine.log");
     RenderDoc::InitializeRenderDoc();
 
     // Create a Window Class with the OS
@@ -265,6 +266,8 @@ int WINAPI wWinMain(HINSTANCE hInstance,
 
     // Shutdown all systems
     ThreadPool::DestroyThreadPool();
+
+    Logging::ShutdownLogging();
 
     // Finish
     return 0;
