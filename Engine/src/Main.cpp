@@ -101,7 +101,7 @@ int WINAPI wWinMain(HINSTANCE hInstance,
     // to the window created.
     HWND hwnd = CreateWindowEx(0,                  // Optional window styles.
                                CLASS_NAME,         // Window class
-                               L"Graphics Engine", // Window text
+                               L"Engine",          // Window text
                                WS_BORDER,          // Window style
 
                                // Size and position

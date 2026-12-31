@@ -15,7 +15,7 @@ latent bugs spotted during audits, and upcoming learning-lab work.
   - Cache per-`(slice, mip)` SRVs (released in `~D3D11Texture`) and add ImGui slice/mip controls.
   - Add a lightweight ImGui debug-view texture registry so passes (depth buffer, shadow atlas, future HZB mips) can register inspectable textures cleanly.
 - [x] **B.3: `CommonTests` Math Unit Tests (`CommonTests/math/`)**
-  - Follow-up: add `Frustum` unit tests (currently under `Graphics Engine/src/rendering/core/Frustum.*`) and add tests for `CubicInterp` / `Transform::translationMatrix()` once fixed below.
+  - Follow-up: add `Frustum` unit tests (currently under `Engine/src/rendering/core/Frustum.*`) and add tests for `CubicInterp` / `Transform::translationMatrix()` once fixed below.
 
 ---
 
@@ -32,7 +32,7 @@ latent bugs spotted during audits, and upcoming learning-lab work.
 - [ ] **Const-correctness:** `Matrix3::operator*(Matrix3&)`, `Vector4::operator*(Matrix4&)`, `Vector4::magnitude()`, and `Plane::distanceTo*()` are missing `const`.
 
 ### Engine & Shaders (spotted during Point A / audits)
-- [ ] **`Camera::getPosition()` dangling reference:** `Graphics Engine/src/rendering/core/Camera.cpp` (`L79-L84`) returns `const Vector3&` to a local temporary (`warning C4172` in Release LTCG).
+- [ ] **`Camera::getPosition()` dangling reference:** `Engine/src/rendering/core/Camera.cpp` (`L79-L84`) returns `const Vector3&` to a local temporary (`warning C4172` in Release LTCG).
 - [ ] **Hardcoded camera aspect ratio:** `Camera.cpp` hardcodes `ASPECT_RATIO (1920.f / 1080.f)` independently of the `960x640` window size in `Main.cpp`.
 - [ ] **Frustum culling inactive for meshes:** `SceneManager` does not populate `DrawBlockImpl::extents`, so `RenderManager::buildVisibleSet` skips OBB frustum culling.
 - [ ] **Pre-existing HLSL compiler warnings (surfaced by `--check-shaders --no-cache`):**

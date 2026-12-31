@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Build the Graphics Engine solution (or individual projects) from the CLI and optionally run unit tests or shader checks.
+    Build the Engine solution (or individual projects) from the CLI and optionally run unit tests or shader checks.
 
 .EXAMPLE
     .\scripts\build.ps1
@@ -80,13 +80,13 @@ function Find-MSBuild {
 $msbuild = Find-MSBuild
 
 $targetFile = switch ($Project) {
-    'All'    { Join-Path $RepoRoot 'Graphics Engine.sln' }
-    'Engine' { Join-Path $RepoRoot 'Graphics Engine\Graphics Engine.vcxproj' }
+    'All'    { Join-Path $RepoRoot 'Engine.sln' }
+    'Engine' { Join-Path $RepoRoot 'Engine\Engine.vcxproj' }
     'Math'   { Join-Path $RepoRoot 'Math\Math.vcxproj' }
     'Tests'  { Join-Path $RepoRoot 'CommonTests\CommonTests.vcxproj' }
 }
 
-# Note: In Graphics Engine.sln, the 32-bit solution platform is named 'x86' while project platforms use 'Win32'.
+# Note: In Engine.sln, the 32-bit solution platform is named 'x86' while project platforms use 'Win32'.
 $msbuildPlatform = if ($Project -eq 'All' -and $Platform -eq 'Win32') { 'x86' } else { $Platform }
 
 # /m:1 /nr:false avoids PDB write collisions (C1041) across parallel CL batches without /FS
@@ -139,12 +139,12 @@ if ($CheckShaders) {
     } elseif ($Project -notin @('All', 'Engine')) {
         Write-Host "Skipping shader check because -Project is '$Project' (use 'All' or 'Engine')." -ForegroundColor Yellow
     } else {
-        $engineExe = Join-Path $RepoRoot "bin\Graphics Engine\$Platform\$Config\Graphics Engine.exe"
+        $engineExe = Join-Path $RepoRoot "bin\Engine\$Platform\$Config\Engine.exe"
         if (-not (Test-Path $engineExe)) {
             throw "Engine executable not found at: $engineExe"
         }
 
-        $engineWorkDir = Join-Path $RepoRoot 'Graphics Engine'
+        $engineWorkDir = Join-Path $RepoRoot 'Engine'
         $shaderArgs = @('--check-shaders')
         if ($NoShaderCache) {
             $shaderArgs += '--no-cache'

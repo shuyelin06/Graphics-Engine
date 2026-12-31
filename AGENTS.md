@@ -26,7 +26,7 @@ feature end-to-end, respect this boundary:
 
 ## Build and test
 
-Visual Studio solution (`Graphics Engine.sln`, Visual Studio 18 / toolset
+Visual Studio solution (`Engine.sln`, Visual Studio 18 / toolset
 `v145`, C++20, `x64` primary).
 
 Use the CLI build wrapper from the repository root (`scripts\build.cmd` wraps
@@ -60,9 +60,8 @@ Notes for agents:
 - Build outputs go under `bin/<Project>/<Platform>/<Config>/` (gitignored).
 - **Working directory at runtime:** the engine loads assets from relative
   `data/` and shaders from relative `shaders/` (writing compiled blobs to
-  `bin_shaders/`). Run `Graphics Engine.exe` with working directory set to
-  `Graphics Engine\`.
-- **CLI flags (`Graphics Engine.exe`, parsed in `src/core/CommandLine.*`):**
+  `bin_shaders/`). Run `Engine.exe` with working directory set to `Engine\`.
+- **CLI flags (`Engine.exe`, parsed in `src/core/CommandLine.*`):**
   - `--check-shaders` (`--no-cache`): compile all registered HLSL shaders
     without creating a window/device and exit `0`/`1`.
   - `--frames <N>`: run `N` rendered frames and exit cleanly.
@@ -70,7 +69,7 @@ Notes for agents:
     frame `N` (or frame `1` if `--frames` is omitted) and save a PNG via
     `lodepng` (write repo-local captures under `captures/`, which is gitignored).
 - **Adding/removing source files:** this repo uses MSBuild `.vcxproj` files
-  (`Graphics Engine\Graphics Engine.vcxproj`, `Math\Math.vcxproj`,
+  (`Engine\Engine.vcxproj`, `Math\Math.vcxproj`,
   `CommonTests\CommonTests.vcxproj`) with explicit `<ClCompile>` and
   `<ClInclude>` lists. When adding or removing files, update the `.vcxproj`
   (and matching `.vcxproj.filters` when appropriate), and never commit
@@ -80,7 +79,7 @@ Notes for agents:
 
 ## Repository layout
 
-- `Graphics Engine/`: main application (`Graphics Engine.exe`).
+- `Engine/`: main application (`Engine.exe`).
   - `src/Main.cpp`: Win32 window (`960x640`), system initialization, hardcoded
     scene creation, and fixed 60 FPS main loop (`GlobalConfig.h`).
   - `src/core/`: `ThreadPool` (7 workers), `JobGraph`, `PoolAllocator`,
@@ -186,7 +185,7 @@ Per-frame order in `Main.cpp`:
   - All shaders are registered in `GetShaderConfigs()` inside
     `D3D11ShaderCompiler.cpp` (hot-reloadable via ImGui
     `Render/Core -> Reload Shaders`, and verifiable headlessly via
-    `Graphics Engine.exe --check-shaders [--no-cache]` or
+    `Engine.exe --check-shaders [--no-cache]` or
     `.\scripts\build.cmd -CheckShaders [-NoShaderCache]`).
   - `#include` resolves relative to `shaders/include/`. Cache freshness checks
     both the `.hlsl` file and the max `last_write_time` under
@@ -222,7 +221,7 @@ Keep these in mind before designing or modifying features:
   shown in the `Profiler` ImGui menu).
 - **RenderDoc:** initialized at startup (`RenderDoc::InitializeRenderDoc()`),
   triggered from `Render/Renderdoc`.
-- **Formatting:** follow `Graphics Engine/.clang-format` (LLVM base, 4-space
+- **Formatting:** follow `Engine/.clang-format` (LLVM base, 4-space
   indent, Allman braces on classes/structs/functions/control statements/namespaces,
   left-aligned pointers `T* ptr`). Keep CRLF line endings (matching
   `.editorconfig` and `.gitattributes`; `.sh` files use LF).
