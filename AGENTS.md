@@ -39,6 +39,10 @@ Use the CLI build wrapper from the repository root (`scripts\build.cmd` wraps
 # Build and run GoogleTest suite (CommonTests)
 .\scripts\build.cmd -RunTests
 
+# Build and verify all HLSL shaders headlessly (--check-shaders; add -NoShaderCache to bypass bin_shaders/)
+.\scripts\build.cmd -CheckShaders
+.\scripts\build.cmd -CheckShaders -NoShaderCache
+
 # Release build + tests
 .\scripts\build.cmd -Config Release -RunTests
 
@@ -110,7 +114,8 @@ Notes for agents:
     `CFrame`, `AABB`, `OBB`, `Plane`, `Triangle`, `Color`, `SDF`, `PerlinNoise`,
     `QuickHull`, `ConvexHull`, `Compute`.
   - `include/core/`: `SlotMap`, `DynamicBitset`.
-  - `include/util/`: `Profiling.h` (`PROFILE_SCOPE`), `RenderDoc.h`
+  - `include/util/`: `Logging.h` (`PRINTLOG`, writes timestamped entries to
+    `Engine.log`), `Profiling.h` (`PROFILE_SCOPE`), `RenderDoc.h`
     (in-app RenderDoc capture via `C:\Program Files\RenderDoc\renderdoc.dll`).
 - `CommonTests/`: GoogleTest executable (`CommonTests.exe`), linked against
   `Utility.lib` (`Math`).
@@ -172,18 +177,19 @@ Per-frame order in `Main.cpp`:
   `WEIGHTS`). If `VertexDataStream` changes, also update `StreamStrides` in
   `VertexStreamIDs.cpp` and `VertexAddressors` in `MeshBuilder.cpp`.
 - **Shaders (`D3D11ShaderCompiler.cpp`):**
-  - All shaders are registered in the `ShaderConfig` table inside
-    `D3D11ShaderCompiler::initializeShaders()` (hot-reloadable via ImGui
-    `Render/Core -> Reload Shaders`).
-  - `#include` resolves relative to `shaders/include/`.
+  - All shaders are registered in `GetShaderConfigs()` inside
+    `D3D11ShaderCompiler.cpp` (hot-reloadable via ImGui
+    `Render/Core -> Reload Shaders`, and verifiable headlessly via
+    `Graphics Engine.exe --check-shaders [--no-cache]` or
+    `.\scripts\build.cmd -CheckShaders [-NoShaderCache]`).
+  - `#include` resolves relative to `shaders/include/`. Cache freshness checks
+    both the `.hlsl` file and the max `last_write_time` under
+    `shaders/include/`. Compile errors/warnings are written via `PRINTLOG` to
+    `Engine.log` (truncated on each startup).
 
 ## Known engine limitations and gotchas
 
 Keep these in mind before designing or modifying features:
-- **Shader cache & error logging:** `D3D11ShaderCompiler` caches blobs in
-  `bin_shaders/` by comparing only the `.hlsl` timestamp—edits to `.hlsli`
-  headers will NOT invalidate cached blobs unless `bin_shaders/` is cleared.
-  Compile errors currently go only to `OutputDebugStringA`.
 - **RHI scope today:** `Device` / `DeviceContext` currently expose only
   `Vertex`/`Index` buffers, `vs_5_0`/`ps_5_0` shaders, and
   `ShaderResource | DepthStencil | RenderTarget` textures. Compute shaders

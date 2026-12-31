@@ -9,8 +9,6 @@
 
 #include "util/Logging.h"
 
-constexpr bool ALLOW_CACHING = true;
-
 namespace Engine
 {
 namespace Graphics
@@ -161,12 +159,9 @@ struct ShaderConfig
     std::vector<std::string> pins;
 };
 
-bool D3D11ShaderCompiler::initializeShaders()
+static const std::vector<ShaderConfig>& GetShaderConfigs()
 {
-    VertexShaderStore vertex_shaders_new;
-    PixelShaderStore pixel_shaders_new;
-
-    const std::vector<ShaderConfig> shaders = {
+    static const std::vector<ShaderConfig> shaders = {
         // DebugPoint:
         // Uses instancing to draw colored points in the scene. Only
         // available if the debug flag is flipped.
@@ -245,6 +240,17 @@ bool D3D11ShaderCompiler::initializeShaders()
         // ...
     };
 
+    return shaders;
+}
+
+bool D3D11ShaderCompiler::initializeShaders(bool allow_cache)
+{
+    assert(device != nullptr);
+
+    VertexShaderStore vertex_shaders_new;
+    PixelShaderStore pixel_shaders_new;
+
+    const std::vector<ShaderConfig>& shaders = GetShaderConfigs();
     const IncludeTimestampInfo include_info = GetLatestIncludeWriteTime();
 
     bool success = true;
@@ -254,8 +260,10 @@ bool D3D11ShaderCompiler::initializeShaders()
     {
         const bool compiled =
             (config.shader_type == Vertex)
-                ? createVertexShader(config, include_info, vertex_shaders_new)
-                : createPixelShader(config, include_info, pixel_shaders_new);
+                ? createVertexShader(config, include_info, allow_cache,
+                                     vertex_shaders_new)
+                : createPixelShader(config, include_info, allow_cache,
+                                    pixel_shaders_new);
 
         if (!compiled)
         {
@@ -279,6 +287,36 @@ bool D3D11ShaderCompiler::initializeShaders()
     }
 
     return success;
+}
+
+bool D3D11ShaderCompiler::CheckAllShaders(bool allow_cache)
+{
+    D3D11ShaderCompiler compiler(nullptr);
+    const std::vector<ShaderConfig>& shaders = GetShaderConfigs();
+    const IncludeTimestampInfo include_info = GetLatestIncludeWriteTime();
+
+    size_t failed_count = 0;
+    for (const ShaderConfig& config : shaders)
+    {
+        ID3DBlob* blob = compiler.compileShaderBlob(
+            config.shader_type, config, include_info, allow_cache);
+        if (blob)
+            blob->Release();
+        else
+            failed_count++;
+    }
+
+    const char* cache_mode = allow_cache ? "enabled" : "disabled";
+    if (failed_count == 0)
+    {
+        PRINTLOG("Shader check passed: {}/{} shaders compiled (cache: {})",
+                 shaders.size(), shaders.size(), cache_mode);
+        return true;
+    }
+
+    PRINTLOG("Shader check failed: {}/{} shaders failed to compile (cache: {})",
+             failed_count, shaders.size(), cache_mode);
+    return false;
 }
 
 // ShaderIncludeHandler Class:
@@ -381,7 +419,8 @@ D3D11PixelShader* D3D11ShaderCompiler::getPixelShader(const char* name)
 ID3DBlob*
 D3D11ShaderCompiler::compileShaderBlob(ShaderType type,
                                        const ShaderConfig& config,
-                                       const IncludeTimestampInfo& include_info)
+                                       const IncludeTimestampInfo& include_info,
+                                       bool allow_cache)
 {
     ID3DBlob* compiled_blob = NULL;
 
@@ -412,7 +451,7 @@ D3D11ShaderCompiler::compileShaderBlob(ShaderType type,
     const std::wstring cached_blob_path_w =
         std::wstring(cached_blob_path.begin(), cached_blob_path.end());
 
-    if (ALLOW_CACHING && include_info.valid &&
+    if (allow_cache && include_info.valid &&
         std::filesystem::exists(cached_blob_path, ec) && !ec)
     {
         // If the blob was last modified after both the shader source and all
@@ -565,10 +604,12 @@ D3D11ShaderCompiler::compileShaderBlob(ShaderType type,
 bool D3D11ShaderCompiler::createVertexShader(
     const ShaderConfig& config,
     const IncludeTimestampInfo& include_info,
+    bool allow_cache,
     VertexShaderStore& store)
 {
     // Obtain shader blob
-    ID3DBlob* shader_blob = compileShaderBlob(Vertex, config, include_info);
+    ID3DBlob* shader_blob =
+        compileShaderBlob(Vertex, config, include_info, allow_cache);
     if (!shader_blob)
         return false;
 
@@ -699,12 +740,14 @@ bool D3D11ShaderCompiler::createVertexShader(
 bool D3D11ShaderCompiler::createPixelShader(
     const ShaderConfig& config,
     const IncludeTimestampInfo& include_info,
+    bool allow_cache,
     PixelShaderStore& store)
 {
     assert(config.input_layout.empty());
 
     // Obtain shader blob
-    ID3DBlob* shader_blob = compileShaderBlob(Pixel, config, include_info);
+    ID3DBlob* shader_blob =
+        compileShaderBlob(Pixel, config, include_info, allow_cache);
     if (!shader_blob)
         return false;
 

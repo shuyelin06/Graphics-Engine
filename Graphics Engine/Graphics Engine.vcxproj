@@ -218,6 +218,7 @@
     <ClCompile Include="src\rendering\terrain2D\HeightMapGenerator.cpp" />
     <ClCompile Include="src\rendering\terrain2D\Terrain2DManager.cpp" />
     <ClCompile Include="src\datamodel\terrain\Terrain.cpp" />
+    <ClCompile Include="src\core\CommandLine.cpp" />
     <ClCompile Include="src\core\ThreadPool.cpp" />
     <ClCompile Include="src\physics\PhysicsTerrain.cpp" />
     <ClCompile Include="src\rendering\core\VertexStreamIDs.cpp" />
@@ -272,6 +273,7 @@
     <ClInclude Include="include\lodepng\lodepng.h" />
     <ClInclude Include="include\stb\stb_image.h" />
     <ClInclude Include="src\core\BitFlags.h" />
+    <ClInclude Include="src\core\CommandLine.h" />
     <ClInclude Include="src\core\JobGraph.h" />
     <ClInclude Include="src\core\PoolAllocator.h" />
     <ClInclude Include="src\core\StackString.h" />

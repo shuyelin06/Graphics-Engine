@@ -1,11 +1,13 @@
 <#
 .SYNOPSIS
-    Build the Graphics Engine solution (or individual projects) from the CLI and optionally run unit tests.
+    Build the Graphics Engine solution (or individual projects) from the CLI and optionally run unit tests or shader checks.
 
 .EXAMPLE
     .\scripts\build.ps1
     .\scripts\build.ps1 -Config Release -RunTests
     .\scripts\build.ps1 -Project Tests -RunTests
+    .\scripts\build.ps1 -CheckShaders
+    .\scripts\build.ps1 -CheckShaders -NoShaderCache
     .\scripts\build.ps1 -Target Rebuild
 #>
 [CmdletBinding()]
@@ -23,6 +25,10 @@ param(
     [string]$Project = 'All',
 
     [switch]$RunTests,
+
+    [switch]$CheckShaders,
+
+    [switch]$NoShaderCache,
 
     [ValidateSet('quiet', 'minimal', 'normal', 'detailed')]
     [string]$Verbosity = 'minimal'
@@ -111,19 +117,57 @@ if ($LASTEXITCODE -ne 0) {
 if ($RunTests) {
     if ($Target -eq 'Clean') {
         Write-Host 'Skipping tests after Clean target.' -ForegroundColor Yellow
-        exit 0
-    }
-    if ($Project -notin @('All', 'Tests')) {
+    } elseif ($Project -notin @('All', 'Tests')) {
         Write-Host "Skipping tests because -Project is '$Project' (use 'All' or 'Tests')." -ForegroundColor Yellow
-        exit 0
-    }
+    } else {
+        $testExe = Join-Path $RepoRoot "bin\CommonTests\$Platform\$Config\CommonTests.exe"
+        if (-not (Test-Path $testExe)) {
+            throw "Test executable not found at: $testExe"
+        }
 
-    $testExe = Join-Path $RepoRoot "bin\CommonTests\$Platform\$Config\CommonTests.exe"
-    if (-not (Test-Path $testExe)) {
-        throw "Test executable not found at: $testExe"
+        Write-Host "Running CommonTests ($Config|$Platform)..." -ForegroundColor Cyan
+        & $testExe
+        if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+        }
     }
+}
 
-    Write-Host "Running CommonTests ($Config|$Platform)..." -ForegroundColor Cyan
-    & $testExe
-    exit $LASTEXITCODE
+if ($CheckShaders) {
+    if ($Target -eq 'Clean') {
+        Write-Host 'Skipping shader check after Clean target.' -ForegroundColor Yellow
+    } elseif ($Project -notin @('All', 'Engine')) {
+        Write-Host "Skipping shader check because -Project is '$Project' (use 'All' or 'Engine')." -ForegroundColor Yellow
+    } else {
+        $engineExe = Join-Path $RepoRoot "bin\Graphics Engine\$Platform\$Config\Graphics Engine.exe"
+        if (-not (Test-Path $engineExe)) {
+            throw "Engine executable not found at: $engineExe"
+        }
+
+        $engineWorkDir = Join-Path $RepoRoot 'Graphics Engine'
+        $shaderArgs = @('--check-shaders')
+        if ($NoShaderCache) {
+            $shaderArgs += '--no-cache'
+        }
+
+        Write-Host "Checking shaders ($Config|$Platform): $($shaderArgs -join ' ')..." -ForegroundColor Cyan
+        $proc = Start-Process -FilePath $engineExe `
+            -ArgumentList $shaderArgs `
+            -WorkingDirectory $engineWorkDir `
+            -Wait `
+            -PassThru `
+            -NoNewWindow
+
+        $logPath = Join-Path $engineWorkDir 'Engine.log'
+        if (Test-Path $logPath) {
+            Write-Host "--- Engine.log ---" -ForegroundColor DarkGray
+            Get-Content -Path $logPath
+            Write-Host "------------------" -ForegroundColor DarkGray
+        }
+
+        if ($proc.ExitCode -ne 0) {
+            Write-Host "Shader check failed (exit code $($proc.ExitCode))." -ForegroundColor Red
+            exit $proc.ExitCode
+        }
+    }
 }

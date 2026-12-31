@@ -31,6 +31,7 @@
 #include <thread>
 
 #include "GlobalConfig.h"
+#include "core/CommandLine.h"
 #include "core/ThreadPool.h"
 #include "datamodel/SceneGraph.h"
 #include "input/InputSystem.h"
@@ -74,6 +75,15 @@ int WINAPI wWinMain(HINSTANCE hInstance,
                     int nCmdShow)
 {
     Logging::InitializeLogging("Engine.log");
+
+    const CommandLineArgs cmd_args = CommandLine::Parse(pCmdLine);
+    if (const std::optional<int> exit_code =
+            CommandLine::ProcessEarlyCommands(cmd_args))
+    {
+        Logging::ShutdownLogging();
+        return *exit_code;
+    }
+
     RenderDoc::InitializeRenderDoc();
 
     // Create a Window Class with the OS

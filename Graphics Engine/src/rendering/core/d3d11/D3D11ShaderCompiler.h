@@ -48,7 +48,11 @@ class D3D11ShaderCompiler
     ~D3D11ShaderCompiler();
 
     // Load and configure all of the shaders usable by the engine
-    bool initializeShaders();
+    bool initializeShaders(bool allow_cache = true);
+
+    // Headless validation: compile all configured shader blobs without
+    // creating D3D11 shader objects or requiring a D3D11 device.
+    static bool CheckAllShaders(bool allow_cache = true);
 
     // Access a shader by its respective enumerator slot.
     D3D11VertexShader* getVertexShader(const char* vs);
@@ -58,14 +62,17 @@ class D3D11ShaderCompiler
     // Helper functions for compiling and building vertex and pixel shaders
     bool createVertexShader(const ShaderConfig& config,
                             const IncludeTimestampInfo& include_info,
+                            bool allow_cache,
                             VertexShaderStore& store);
     bool createPixelShader(const ShaderConfig& config,
                            const IncludeTimestampInfo& include_info,
+                           bool allow_cache,
                            PixelShaderStore& store);
 
     ID3DBlob* compileShaderBlob(ShaderType type,
                                 const ShaderConfig& config,
-                                const IncludeTimestampInfo& include_info);
+                                const IncludeTimestampInfo& include_info,
+                                bool allow_cache);
 };
 
 } // namespace Graphics
