@@ -51,9 +51,6 @@
     <ClInclude Include="include\math\QuickHull.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\math\SDF.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="include\math\Transform.h">
       <Filter>Header Files</Filter>
     </ClInclude>

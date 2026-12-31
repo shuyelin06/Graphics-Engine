@@ -93,9 +93,8 @@ Notes for agents:
     - `scene/`: `SceneListener` (consumes datamodel events) and `SceneManager`
       (tracks cameras/meshes and registers `DrawBlock`s with `RenderManager`).
     - `resources/`: `ResourceManager` (`MeshPool` batching, async mesh jobs,
-      texture loading), `MaterialManager`, `MeshBuilder`, `TextureBuilder`,
-      `BumpMapBuilder`, and `files/` (`GLTFFile` via `cgltf`, `PNGFile` via
-      `lodepng`/`stb_image`).
+      texture loading), `MaterialManager`, `MeshBuilder`, `TextureBuilder`, and
+      `files/` (`GLTFFile` via `cgltf`, `PNGFile` via `lodepng`/`stb_image`).
     - `lights/`: `LightManager`, `SunLight`, `Light`, `LightDataGPU.h` (shadow
       atlas & cascades).
     - `postfx/`: `PostFXManager` (fullscreen quad, optional sky pass,
@@ -103,7 +102,7 @@ Notes for agents:
     - `terrain2D/`: 2D heightmap terrain manager, material store, generator.
     - `VisualDebug`: per-frame 3D debug points, lines, boxes, frustums.
   - `src/physics/`: `PhysicsSystem`, dynamic `AABBTree`, GJK, `PhysicsObject`.
-  - `src/input/`: Win32 input dispatch (`InputSystem`, `MovementHandler`).
+  - `src/input/`: Win32 input dispatch (`InputSystem`, `InputState`, `EventHandler`).
   - `include/`: vendored headers/sources (`imgui`, `cgltf`, `lodepng`, `stb`).
   - `shaders/`: HLSL 5.0 shaders (`vs_5_0`, `ps_5_0`) and `shaders/include/`
     (`.hlsli` shared headers).
@@ -111,7 +110,7 @@ Notes for agents:
     of git).
 - `Math/`: static library (`Utility.lib`, `Math\Math.vcxproj`).
   - `include/math/`: `Vector2/3/4`, `Matrix3/4`, `Quaternion`, `Transform`,
-    `CFrame`, `AABB`, `OBB`, `Plane`, `Triangle`, `Color`, `SDF`, `PerlinNoise`,
+    `CFrame`, `AABB`, `OBB`, `Plane`, `Triangle`, `Color`, `PerlinNoise`,
     `QuickHull`, `ConvexHull`, `Compute`.
   - `include/core/`: `SlotMap`, `DynamicBitset`.
   - `include/util/`: `Logging.h` (`PRINTLOG`, writes timestamped entries to

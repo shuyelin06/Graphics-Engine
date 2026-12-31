@@ -1,0 +1,68 @@
+# Graphics-Engine Follow-up & Hardening Backlog
+
+Companion checklist to `AGENTS.md` tracking planned plumbing, hardening items,
+latent bugs spotted during audits, and upcoming learning-lab work.
+
+---
+
+## 1. Point B — Inspection & Testing Plumbing
+
+- [ ] **B.1: Automated CLI Frame Capture & Stats (`CommandLine` + `VisualSystem`)**
+  - Extend `Engine::CommandLineArgs` with `--frames <N>`, `--capture <path.png>`, and `--dump-stats`.
+  - Add D3D11 staging-texture readback + PNG export (reusing vendored `lodepng`).
+  - Dump GPU `PassStats` and CPU `Profiling` averages to `Engine.log` on exit.
+  - *User design decisions:* capture `colorMain` (pre-ImGui) vs. swapchain backbuffer (post-ImGui); hide window (`SW_HIDE`) vs. show normally during `--frames <N>`.
+- [ ] **B.2: Debug Texture & Mip Viewer Plumbing**
+  - Fix the per-frame `ID3D11ShaderResourceView` leak in `D3D11Texture::renderToImGui(uint8_t slice)` when `slice != 0`.
+  - Cache per-`(slice, mip)` SRVs (released in `~D3D11Texture`) and add ImGui slice/mip controls.
+  - Add a lightweight ImGui debug-view texture registry so passes (depth buffer, shadow atlas, future HZB mips) can register inspectable textures cleanly.
+- [x] **B.3: `CommonTests` Math Unit Tests (`CommonTests/math/`)**
+  - Follow-up: add `Frustum` unit tests (currently under `Graphics Engine/src/rendering/core/Frustum.*`) and add tests for `CubicInterp` / `Transform::translationMatrix()` once fixed below.
+
+---
+
+## 2. Known Bugs & Legacy Cleanup Backlog
+
+### `Math/` (spotted during B.3 test authoring)
+- [ ] **`Transform::translationMatrix()` unimplemented:** declared in `Math/include/math/Transform.h` (`L58`) with no definition in `Math/src/math/Transform.cpp`.
+- [ ] **Broken `CubicInterp` formula:** `Math/src/math/Compute.cpp` (`L54-L59`) computes `(b - a + 1.5f) * t^3 - 1.5f * t^2 + a`, which does not have zero slope at `t = 1` (standard Hermite smoothstep is `a + (b - a) * (3t^2 - 2t^3)`).
+- [ ] **`PerlinNoise` implementation quirks (`Math/src/math/PerlinNoise.cpp`):**
+  - `grad2D` case `0x7` (`L50-L53`) returns `(-x - y) / sqrt2` instead of `(x - y) / sqrt2`.
+  - `seedGenerator` loop (`L149`) runs `i < 254`, skipping `i = 254`.
+  - `noise2D` / `noise3D` pass faded `xf`/`yf`/`zf` into `grad2D`/`grad3D` instead of the raw fractional cell offsets `x - floor(x)`, etc.
+- [ ] **`computeSizeOfMip` edge case:** `Math/src/math/Compute.cpp` (`L19`) returns `originalTexelSize >> mip` without clamping to `1`.
+- [ ] **Const-correctness:** `Matrix3::operator*(Matrix3&)`, `Vector4::operator*(Matrix4&)`, `Vector4::magnitude()`, and `Plane::distanceTo*()` are missing `const`.
+
+### Engine & Shaders (spotted during Point A / audits)
+- [ ] **`Camera::getPosition()` dangling reference:** `Graphics Engine/src/rendering/core/Camera.cpp` (`L79-L84`) returns `const Vector3&` to a local temporary (`warning C4172` in Release LTCG).
+- [ ] **Hardcoded camera aspect ratio:** `Camera.cpp` hardcodes `ASPECT_RATIO (1920.f / 1080.f)` independently of the `960x640` window size in `Main.cpp`.
+- [ ] **Frustum culling inactive for meshes:** `SceneManager` does not populate `DrawBlockImpl::extents`, so `RenderManager::buildVisibleSet` skips OBB frustum culling.
+- [ ] **Pre-existing HLSL compiler warnings (surfaced by `--check-shaders --no-cache`):**
+  - `shaders/include/Common.hlsli(1)`: `warning X3568: 'once' : unknown pragma ignored` (FXC requires `#ifndef` include guards).
+  - `shaders/include/Utility.hlsli(31)`: `warning X4008: floating point division by zero`.
+  - `shaders/Post_Underwater.hlsl(75)`: `warning X3571: pow(f, e)` on potentially negative `f`.
+  - `shaders/P_TexturedMesh.hlsl(28)`, `shaders/Post_Abovewater.hlsl(70,72,82)`, `shaders/Post_Underwater.hlsl(73)`: `warning X3206: implicit truncation of vector type`.
+- [ ] **Legacy / unused shaders & subsystems audit:** review and decide what to remove or modernize (e.g. `Luminance.hlsl`, `VertexShader.hlsl`, legacy `ShadowShader*`, `MarchingCube`, etc.).
+- [ ] **Logging follow-ups (deferred from A.3):** log severities (`INFO` / `WARN` / `ERROR`) and an in-app ImGui log viewer panel.
+
+---
+
+## 3. Point C — Feature Enablers (Build Just-In-Time for Labs)
+
+- [ ] **D3D11 RHI extensions:** compute shaders (`cs_5_0`), UAVs, `StructuredBuffer`s, indirect draw arguments (`DrawIndexedInstancedIndirect`), and per-mip SRV/UAV views.
+- [ ] **glTF 2.0 importer expansion:** lift single-mesh / single-primitive / ignored-materials / ignored-hierarchy limits in `GLTFFile` (*user decides vertex format, material mapping, and scene-node mapping*).
+- [ ] **Procedural stress-scene generators:** configurable occluder city / instanced grids / dense overdraw fields for performance experiments.
+
+---
+
+## 4. Learning Labs & Hub Integration
+
+- [ ] **Pilot Lab — Hi-Z Occlusion Culling** (see `Hub/ideas/ai-assisted-learning-labs.md`):
+  1. Trace depth & culling flow in the engine.
+  2. Write 1-page design doc (pass placement, latency model, reduction & mip-selection invariants, failure cases).
+  3. Build in thin visual slices (depth pyramid + mip viewer -> single-box test -> real culling -> edge cases).
+  4. Explain the full flow back to the tutor.
+- [ ] **Hub `/lab` integration (after pilot findings):**
+  - Create `Hub/skills/lab/SKILL.md` for coding-agent lab sessions.
+  - Extend `Hub/skills/tutor/scripts/tutor.py` to track lab milestones and record engine-implementation evidence (keeping in-site `tutor_agent.py` sandboxed inside `Hub`).
+  - Surface lab progress on Hub topic pages.

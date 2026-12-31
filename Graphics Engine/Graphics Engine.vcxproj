@@ -222,10 +222,7 @@
     <ClCompile Include="src\core\ThreadPool.cpp" />
     <ClCompile Include="src\physics\PhysicsTerrain.cpp" />
     <ClCompile Include="src\rendering\core\VertexStreamIDs.cpp" />
-    <ClCompile Include="src\rendering\resources\BumpMapBuilder.cpp" />
     <ClCompile Include="src\rendering\resources\files\FileReader.cpp" />
-    <ClCompile Include="src\input\components\MovementHandler.cpp" />
-    <ClCompile Include="src\input\InputFrame.cpp" />
     <ClCompile Include="src\physics\collisions\CollisionAABB.cpp" />
     <ClCompile Include="src\physics\collisions\CollisionObject.cpp" />
     <ClCompile Include="src\physics\collisions\GJK.cpp" />
@@ -245,7 +242,6 @@
     <ClCompile Include="src\rendering\resources\ResourceManager.cpp" />
     <ClCompile Include="src\rendering\resources\TextureBuilder.cpp" />
     <ClCompile Include="include\imgui\imgui.cpp" />
-    <ClCompile Include="include\imgui\imgui_demo.cpp" />
     <ClCompile Include="include\imgui\imgui_draw.cpp" />
     <ClCompile Include="include\imgui\imgui_impl_dx11.cpp" />
     <ClCompile Include="include\imgui\imgui_impl_win32.cpp" />
@@ -253,7 +249,6 @@
     <ClCompile Include="include\imgui\imgui_widgets.cpp" />
     <ClCompile Include="src\rendering\terrain2D\TerrainMaterialStore.cpp" />
     <ClCompile Include="src\rendering\terrain2D\TerrainUtil.cpp" />
-    <ClCompile Include="src\rendering\util\MarchingCube.cpp" />
     <ClCompile Include="src\rendering\lights\SunLight.cpp" />
     <ClCompile Include="src\rendering\core\Frustum.cpp" />
     <ClCompile Include="src\rendering\resources\files\GLTFFile.cpp" />
@@ -316,13 +311,10 @@
     <ClInclude Include="src\physics\PhysicsTerrain.h" />
     <ClInclude Include="src\rendering\core\Material.h" />
     <ClInclude Include="src\rendering\lights\LightDataGPU.h" />
-    <ClInclude Include="src\rendering\resources\BumpMapBuilder.h" />
     <ClInclude Include="src\rendering\resources\files\FileReader.h" />
     <ClInclude Include="src\datamodel\SceneGraph.h" />
     <ClInclude Include="src\rendering\terrain2D\TerrainUtil.h" />
-    <ClInclude Include="src\rendering\util\MarchingCube.h" />
     <ClInclude Include="src\datamodel\terrain\Terrain.h" />
-    <ClInclude Include="src\input\InputFrame.h" />
     <ClInclude Include="src\input\SymbolData.h" />
     <ClInclude Include="src\physics\collisions\CollisionAABB.h" />
     <ClInclude Include="src\physics\collisions\CollisionObject.h" />
@@ -342,8 +334,6 @@
     <ClInclude Include="include\imgui\imstb_rectpack.h" />
     <ClInclude Include="include\imgui\imstb_textedit.h" />
     <ClInclude Include="include\imgui\imstb_truetype.h" />
-    <ClInclude Include="src\rendering\util\MarchingCubeTables.h" />
-    <ClInclude Include="src\input\components\MovementHandler.h" />
     <ClInclude Include="src\input\InputState.h" />
     <ClInclude Include="src\input\EventHandler.h" />
     <ClInclude Include="src\input\EventData.h" />

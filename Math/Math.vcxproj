@@ -208,7 +208,6 @@
     <ClInclude Include="include\math\Plane.h" />
     <ClInclude Include="include\math\Quaternion.h" />
     <ClInclude Include="include\math\QuickHull.h" />
-    <ClInclude Include="include\math\SDF.h" />
     <ClInclude Include="include\math\Transform.h" />
     <ClInclude Include="include\math\Triangle.h" />
     <ClInclude Include="include\math\Vector2.h" />
