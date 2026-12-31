@@ -1,0 +1,118 @@
+<#
+.SYNOPSIS
+    Build the Graphics Engine solution (or individual projects) from the CLI and optionally run unit tests.
+
+.EXAMPLE
+    .\scripts\build.ps1
+    .\scripts\build.ps1 -Config Release -RunTests
+    .\scripts\build.ps1 -Project Tests -RunTests
+    .\scripts\build.ps1 -Target Rebuild
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet('Debug', 'Release')]
+    [string]$Config = 'Debug',
+
+    [ValidateSet('x64', 'Win32')]
+    [string]$Platform = 'x64',
+
+    [ValidateSet('Build', 'Rebuild', 'Clean')]
+    [string]$Target = 'Build',
+
+    [ValidateSet('All', 'Engine', 'Math', 'Tests')]
+    [string]$Project = 'All',
+
+    [switch]$RunTests,
+
+    [ValidateSet('quiet', 'minimal', 'normal', 'detailed')]
+    [string]$Verbosity = 'minimal'
+)
+
+$ErrorActionPreference = 'Stop'
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+
+function Find-MSBuild {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (Test-Path $vswhere) {
+        $found = & $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' 2>$null | Select-Object -First 1
+        if ($found -and (Test-Path $found)) {
+            return $found
+        }
+    }
+
+    $roots = @(
+        (Join-Path $env:ProgramFiles 'Microsoft Visual Studio'),
+        (Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio')
+    )
+    $candidates = foreach ($root in $roots) {
+        if (Test-Path $root) {
+            Get-ChildItem -Path $root -Filter 'MSBuild.exe' -Recurse -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -match 'MSBuild\\Current\\Bin\\MSBuild\.exe$' }
+        }
+    }
+    $best = $candidates | Sort-Object FullName -Descending | Select-Object -First 1
+    if ($best) {
+        return $best.FullName
+    }
+
+    $onPath = Get-Command msbuild.exe -ErrorAction SilentlyContinue
+    if ($onPath) {
+        return $onPath.Source
+    }
+
+    throw 'MSBuild.exe not found. Install Visual Studio (Desktop development with C++) or add MSBuild to PATH.'
+}
+
+$msbuild = Find-MSBuild
+
+$targetFile = switch ($Project) {
+    'All'    { Join-Path $RepoRoot 'Graphics Engine.sln' }
+    'Engine' { Join-Path $RepoRoot 'Graphics Engine\Graphics Engine.vcxproj' }
+    'Math'   { Join-Path $RepoRoot 'Math\Math.vcxproj' }
+    'Tests'  { Join-Path $RepoRoot 'CommonTests\CommonTests.vcxproj' }
+}
+
+# Note: In Graphics Engine.sln, the 32-bit solution platform is named 'x86' while project platforms use 'Win32'.
+$msbuildPlatform = if ($Project -eq 'All' -and $Platform -eq 'Win32') { 'x86' } else { $Platform }
+
+# /m:1 /nr:false avoids PDB write collisions (C1041) across parallel CL batches without /FS
+# and avoids lingering MSBuild worker processes.
+$argsList = @(
+    $targetFile,
+    "/t:$Target",
+    "/p:Configuration=$Config",
+    "/p:Platform=$msbuildPlatform",
+    '/m:1',
+    '/nr:false',
+    "/v:$Verbosity",
+    '/nologo'
+)
+if ($Project -ne 'All') {
+    $argsList += "/p:SolutionDir=$RepoRoot\"
+}
+
+Write-Host "Building $Project ($Config|$Platform) via $msbuild..." -ForegroundColor Cyan
+& $msbuild @argsList
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+
+if ($RunTests) {
+    if ($Target -eq 'Clean') {
+        Write-Host 'Skipping tests after Clean target.' -ForegroundColor Yellow
+        exit 0
+    }
+    if ($Project -notin @('All', 'Tests')) {
+        Write-Host "Skipping tests because -Project is '$Project' (use 'All' or 'Tests')." -ForegroundColor Yellow
+        exit 0
+    }
+
+    $testExe = Join-Path $RepoRoot "bin\CommonTests\$Platform\$Config\CommonTests.exe"
+    if (-not (Test-Path $testExe)) {
+        throw "Test executable not found at: $testExe"
+    }
+
+    Write-Host "Running CommonTests ($Config|$Platform)..." -ForegroundColor Cyan
+    & $testExe
+    exit $LASTEXITCODE
+}
