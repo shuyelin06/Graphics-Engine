@@ -32,12 +32,12 @@ class D3D11PassTracker
         uint64_t frame = UINT64_MAX;
 
         // Disjoint queries so we can convert to timestamp information
-        ID3D11Query* disjointQuery;
+        ID3D11Query* disjointQuery = nullptr;
 
         // Queries done this frame, per pass. We will reuse the vector
         // So we will maintain a head to know how many PassQueries to consider.
         std::vector<PassQuery> passes;
-        size_t passesHead;
+        size_t passesHead = 0;
     };
     std::array<FrameQuery, kNumActiveQueries> queries{};
     size_t queriesHead = 0;

@@ -41,6 +41,9 @@ D3D11PassTracker::~D3D11PassTracker()
                 passQuery.queryEnd->Release();
         }
     }
+
+    if (userAnnotation)
+        userAnnotation->Release();
 }
 
 void D3D11PassTracker::beginFrame(uint64_t frameNumber,
@@ -74,26 +77,25 @@ void D3D11PassTracker::harvestFrameQuery(const FrameQuery& frameQuery,
                                          ID3D11DeviceContext* context)
 {
     // Harvest the results of the query information if interpretable
-    HRESULT result;
-    D3D11_QUERY_DATA_TIMESTAMP_DISJOINT tsDisjoint;
-    result = context->GetData(frameQuery.disjointQuery, &tsDisjoint,
-                              sizeof(tsDisjoint), 0);
+    D3D11_QUERY_DATA_TIMESTAMP_DISJOINT tsDisjoint = {};
+    HRESULT result = context->GetData(frameQuery.disjointQuery, &tsDisjoint,
+                                      sizeof(tsDisjoint), 0);
 
-    if (SUCCEEDED(result))
+    if (result == S_OK && !tsDisjoint.Disjoint && tsDisjoint.Frequency > 0)
     {
-        UINT64 begin, end;
-        float frameTime;
+        UINT64 begin = 0, end = 0;
+        float frameTime = 0.f;
 
-        for (int i = 0; i < frameQuery.passesHead; i++)
+        for (size_t i = 0; i < frameQuery.passesHead; i++)
         {
             const PassQuery& passQuery = frameQuery.passes[i];
 
             result = context->GetData(passQuery.queryBegin, &begin,
                                       sizeof(begin), 0);
-            if (!SUCCEEDED(result))
+            if (result != S_OK)
                 continue;
             result = context->GetData(passQuery.queryEnd, &end, sizeof(end), 0);
-            if (!SUCCEEDED(result))
+            if (result != S_OK)
                 continue;
 
             frameTime =
@@ -102,11 +104,10 @@ void D3D11PassTracker::harvestFrameQuery(const FrameQuery& frameQuery,
             // Save results, creating new entry into the pass info map if needed
             auto [iter, inserted] =
                 passInfo.insert({passQuery.passName, PassInformation()});
-            PassInformation& passInfo = iter->second;
-            passInfo.lastFrameUsed = frameQuery.frame;
-            passInfo.frameTime[iter->second.frameTimeHead] = frameTime;
-            passInfo.frameTimeHead =
-                (passInfo.frameTimeHead + 1) % kNumActiveQueries;
+            PassInformation& info = iter->second;
+            info.lastFrameUsed = frameQuery.frame;
+            info.frameTime[info.frameTimeHead] = frameTime;
+            info.frameTimeHead = (info.frameTimeHead + 1) % kNumActiveQueries;
         }
     }
 }

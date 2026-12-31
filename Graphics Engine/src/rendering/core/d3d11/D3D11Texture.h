@@ -52,6 +52,7 @@ class D3D11Texture : public Texture
     uint8_t getMips() const override { return mips; }
     TextureLayout getTextureLayout() override { return layout; }
 
+    ID3D11Texture2D* getTexture() const { return texture; }
     ID3D11ShaderResourceView* getSRV() const { return shader_view; }
 
     void update(ID3D11DeviceContext* context,

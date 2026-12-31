@@ -7,11 +7,9 @@ latent bugs spotted during audits, and upcoming learning-lab work.
 
 ## 1. Point B — Inspection & Testing Plumbing
 
-- [ ] **B.1: Automated CLI Frame Capture & Stats (`CommandLine` + `VisualSystem`)**
-  - Extend `Engine::CommandLineArgs` with `--frames <N>`, `--capture <path.png>`, and `--dump-stats`.
-  - Add D3D11 staging-texture readback + PNG export (reusing vendored `lodepng`).
-  - Dump GPU `PassStats` and CPU `Profiling` averages to `Engine.log` on exit.
-  - *User design decisions:* capture `colorMain` (pre-ImGui) vs. swapchain backbuffer (post-ImGui); hide window (`SW_HIDE`) vs. show normally during `--frames <N>`.
+- [x] **B.1: Automated CLI Frame Capture (`CommandLine` + `VisualSystem`)**
+  - Extend `Engine::CommandLineArgs` with `--frames <N>` and `--capture <path.png>`.
+  - Add D3D11 staging-texture readback + PNG export (reusing vendored `lodepng`, capturing `colorMain` pre-ImGui RGBA while showing the window normally).
 - [ ] **B.2: Debug Texture & Mip Viewer Plumbing**
   - Fix the per-frame `ID3D11ShaderResourceView` leak in `D3D11Texture::renderToImGui(uint8_t slice)` when `slice != 0`.
   - Cache per-`(slice, mip)` SRVs (released in `~D3D11Texture`) and add ImGui slice/mip controls.

@@ -1,11 +1,13 @@
 #include "PNGFile.h"
 
 #include <assert.h>
+#include <filesystem>
 #include <vector>
 
 // The PNGFile uses the lodepng library to read PNG files.
 // See https://github.com/lvandeve/lodepng
 #include "lodepng/lodepng.h"
+#include "util/Logging.h"
 
 #define SUCCESS 1
 #define FAILURE 0
@@ -67,6 +69,46 @@ bool PNGFile::ReadPNGData(DataType type,
 
             builder.setColor(x, y, texelOut);
         }
+    }
+
+    return true;
+}
+
+bool PNGFile::WritePNG(const std::string& filePath,
+                       uint32_t width,
+                       uint32_t height,
+                       const std::vector<uint8_t>& rgbaData)
+{
+    const size_t expectedSize =
+        static_cast<size_t>(width) * static_cast<size_t>(height) * 4;
+    if (width == 0 || height == 0 || rgbaData.size() != expectedSize)
+    {
+        PRINTLOG("PNGFile::WritePNG failed for '{}': invalid buffer size {} "
+                 "(expected {} for {}x{})",
+                 filePath, rgbaData.size(), expectedSize, width, height);
+        return false;
+    }
+
+    const std::filesystem::path outputPath(filePath);
+    if (outputPath.has_parent_path())
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(outputPath.parent_path(), ec);
+        if (ec)
+        {
+            PRINTLOG("PNGFile::WritePNG failed to create directory '{}': {}",
+                     outputPath.parent_path().string(), ec.message());
+            return false;
+        }
+    }
+
+    const unsigned int error =
+        lodepng::encode(filePath, rgbaData, width, height);
+    if (error != 0)
+    {
+        PRINTLOG("PNGFile::WritePNG failed for '{}': {}", filePath,
+                 lodepng_error_text(error));
+        return false;
     }
 
     return true;

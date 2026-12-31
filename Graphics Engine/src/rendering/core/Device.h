@@ -5,7 +5,9 @@
 #include "RenderTarget.h"
 #include "Texture.h"
 
+#include <cstdint>
 #include <memory>
+#include <vector>
 
 #include "RenderSettings.h"
 
@@ -106,6 +108,10 @@ class DeviceContext
                                uint8_t targetMip,
                                const void* src,
                                size_t bytes) = 0;
+    virtual bool readbackTexture(const std::shared_ptr<Texture>& texture,
+                                 uint8_t targetSlice,
+                                 uint8_t targetMip,
+                                 std::vector<uint8_t>& outData) = 0;
     virtual void generateMips(const std::shared_ptr<Texture>& texture) = 0;
 
     virtual void clearRenderTarget(const std::shared_ptr<RenderTarget>& target,

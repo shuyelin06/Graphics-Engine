@@ -1,5 +1,7 @@
 #include "VisualSystem.h"
 
+#include "rendering/resources/files/PNGFile.h"
+#include "util/Logging.h"
 #include "util/Profiling.h"
 #include "util/RenderDoc.h"
 
@@ -109,6 +111,32 @@ void VisualSystem::renderPerform()
     postfx_manager->render(context.get());
 
     endRenderFrame();
+}
+
+bool VisualSystem::captureMainTargetToPNG(const std::string& filePath)
+{
+    if (!render_targets || !render_targets->colorMain)
+    {
+        PRINTLOG("captureMainTargetToPNG failed: colorMain is null");
+        return false;
+    }
+
+    const std::shared_ptr<Texture>& target = render_targets->colorMain;
+    std::vector<uint8_t> rgbaData;
+    if (!context->readbackTexture(target, 0, 0, rgbaData))
+    {
+        PRINTLOG("captureMainTargetToPNG failed: texture readback failed");
+        return false;
+    }
+
+    const uint32_t width = target->getWidth();
+    const uint32_t height = target->getHeight();
+    if (!PNGFile::WritePNG(filePath, width, height, rgbaData))
+        return false;
+
+    PRINTLOG("Captured frame {} ({}x{}) to '{}'", frame, width, height,
+             filePath);
+    return true;
 }
 
 void VisualSystem::beginRenderFrame()

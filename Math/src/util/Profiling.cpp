@@ -53,7 +53,12 @@ void ProfileSampleSmoother::addSample(float sample)
         samples[head] = sample;
     }
 }
-float ProfileSampleSmoother::getAverage() const { return currentTotal / size; }
+float ProfileSampleSmoother::getAverage() const
+{
+    if (size == 0)
+        return 0.f;
+    return currentTotal / size;
+}
 
 ProfileScopeInfo& ProfileScopeContainer::initScope()
 {
@@ -66,7 +71,7 @@ ProfileScopeInfo& ProfileScopeContainer::initScope()
     // Overflow: Silently overwrite the last scope
     else
     {
-        return scopes[scopesSize];
+        return scopes[scopesSize - 1];
     }
 }
 

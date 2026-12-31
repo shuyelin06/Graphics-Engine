@@ -23,6 +23,11 @@ enum class DataType : uint8_t
 bool ReadPNGData(DataType type,
                  const std::vector<uint8_t>& data,
                  TextureBuilder& builder);
+
+bool WritePNG(const std::string& filePath,
+              uint32_t width,
+              uint32_t height,
+              const std::vector<uint8_t>& rgbaData);
 }; // namespace PNGFile
 
 } // namespace Graphics

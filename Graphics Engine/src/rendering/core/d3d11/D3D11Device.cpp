@@ -8,6 +8,7 @@
 #include "D3D11Texture.h"
 
 #include "rendering/ImGui.h"
+#include "util/Logging.h"
 
 #if defined(IMGUI_ENABLED)
 #include "imgui/imgui.h"
@@ -358,6 +359,105 @@ void Direct3D11DeviceContext::updateTexture(
     D3D11Texture* tex = reinterpret_cast<D3D11Texture*>(texture.get());
     assert(tex);
     tex->update(context, targetSlice, targetMip, initData, bytes);
+}
+
+bool Direct3D11DeviceContext::readbackTexture(
+    const std::shared_ptr<Texture>& texture,
+    uint8_t targetSlice,
+    uint8_t targetMip,
+    std::vector<uint8_t>& outData)
+{
+    if (!texture)
+    {
+        PRINTLOG("readbackTexture failed: texture is null");
+        return false;
+    }
+
+    D3D11Texture* tex = reinterpret_cast<D3D11Texture*>(texture.get());
+    ID3D11Texture2D* srcTex = tex->getTexture();
+    if (!srcTex)
+    {
+        PRINTLOG("readbackTexture failed: underlying ID3D11Texture2D is null");
+        return false;
+    }
+
+    if (targetSlice >= tex->getArraySlices() || targetMip >= tex->getMips())
+    {
+        PRINTLOG("readbackTexture failed: slice {} / mip {} out of bounds "
+                 "(slices={}, mips={})",
+                 targetSlice, targetMip, tex->getArraySlices(), tex->getMips());
+        return false;
+    }
+
+    const size_t bytesPerPixel = TextureLayoutByteSize(tex->getTextureLayout());
+    if (bytesPerPixel == 0)
+    {
+        PRINTLOG("readbackTexture failed: unsupported texture layout");
+        return false;
+    }
+
+    D3D11_TEXTURE2D_DESC srcDesc = {};
+    srcTex->GetDesc(&srcDesc);
+
+    uint32_t mipWidth = srcDesc.Width >> targetMip;
+    if (mipWidth == 0)
+        mipWidth = 1;
+    uint32_t mipHeight = srcDesc.Height >> targetMip;
+    if (mipHeight == 0)
+        mipHeight = 1;
+
+    D3D11_TEXTURE2D_DESC stagingDesc = {};
+    stagingDesc.Width = mipWidth;
+    stagingDesc.Height = mipHeight;
+    stagingDesc.MipLevels = 1;
+    stagingDesc.ArraySize = 1;
+    stagingDesc.Format = srcDesc.Format;
+    stagingDesc.SampleDesc.Count = 1;
+    stagingDesc.SampleDesc.Quality = 0;
+    stagingDesc.Usage = D3D11_USAGE_STAGING;
+    stagingDesc.BindFlags = 0;
+    stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    stagingDesc.MiscFlags = 0;
+
+    ID3D11Texture2D* staging = nullptr;
+    HRESULT hr = device->CreateTexture2D(&stagingDesc, nullptr, &staging);
+    if (FAILED(hr) || !staging)
+    {
+        PRINTLOG("readbackTexture failed: CreateTexture2D (staging) returned "
+                 "HRESULT 0x{:08X}",
+                 static_cast<uint32_t>(hr));
+        return false;
+    }
+
+    const UINT srcSubresource =
+        D3D11CalcSubresource(targetMip, targetSlice, srcDesc.MipLevels);
+    context->CopySubresourceRegion(staging, 0, 0, 0, 0, srcTex, srcSubresource,
+                                   nullptr);
+
+    D3D11_MAPPED_SUBRESOURCE mapped = {};
+    hr = context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped);
+    if (FAILED(hr))
+    {
+        PRINTLOG("readbackTexture failed: Map(D3D11_MAP_READ) returned "
+                 "HRESULT 0x{:08X}",
+                 static_cast<uint32_t>(hr));
+        staging->Release();
+        return false;
+    }
+
+    const size_t rowBytes = static_cast<size_t>(mipWidth) * bytesPerPixel;
+    outData.resize(rowBytes * mipHeight);
+
+    const uint8_t* srcBytes = static_cast<const uint8_t*>(mapped.pData);
+    for (uint32_t y = 0; y < mipHeight; ++y)
+    {
+        memcpy(outData.data() + static_cast<size_t>(y) * rowBytes,
+               srcBytes + static_cast<size_t>(y) * mapped.RowPitch, rowBytes);
+    }
+
+    context->Unmap(staging, 0);
+    staging->Release();
+    return true;
 }
 
 void Direct3D11DeviceContext::generateMips(

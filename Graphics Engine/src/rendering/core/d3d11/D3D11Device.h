@@ -102,6 +102,10 @@ class Direct3D11DeviceContext : public DeviceContext
                        uint8_t targetMip,
                        const void* src,
                        size_t bytes) override;
+    bool readbackTexture(const std::shared_ptr<Texture>& texture,
+                         uint8_t targetSlice,
+                         uint8_t targetMip,
+                         std::vector<uint8_t>& outData) override;
     void generateMips(const std::shared_ptr<Texture>& texture) override;
 
     void clearRenderTarget(const std::shared_ptr<RenderTarget>& target,

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 #include "VisualDebug.h"
 #include "core/Device.h"
@@ -56,7 +57,7 @@ class VisualSystem
 {
   private:
     // Frame
-    uint64_t frame;
+    uint64_t frame = 0;
 
     // Managers
     std::unique_ptr<Device> device;
@@ -84,6 +85,8 @@ class VisualSystem
     // Call these functions to render the scene. Renders an entire scene
     void renderPrepare();
     void renderPerform();
+
+    bool captureMainTargetToPNG(const std::string& filePath);
 
     // clang-format off
     Device* getDevice() const { return device.get(); }

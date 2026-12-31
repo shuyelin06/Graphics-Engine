@@ -1,6 +1,8 @@
 .vs
 bin/
+captures/
 Graphics Engine/bin_shaders/
 *.log
+*.tmp
 *.vcxproj.user
 imgui.ini

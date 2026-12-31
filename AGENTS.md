@@ -62,6 +62,13 @@ Notes for agents:
   `data/` and shaders from relative `shaders/` (writing compiled blobs to
   `bin_shaders/`). Run `Graphics Engine.exe` with working directory set to
   `Graphics Engine\`.
+- **CLI flags (`Graphics Engine.exe`, parsed in `src/core/CommandLine.*`):**
+  - `--check-shaders` (`--no-cache`): compile all registered HLSL shaders
+    without creating a window/device and exit `0`/`1`.
+  - `--frames <N>`: run `N` rendered frames and exit cleanly.
+  - `--capture <path.png>`: read back `colorMain` (pre-ImGui RGBA target) on
+    frame `N` (or frame `1` if `--frames` is omitted) and save a PNG via
+    `lodepng` (write repo-local captures under `captures/`, which is gitignored).
 - **Adding/removing source files:** this repo uses MSBuild `.vcxproj` files
   (`Graphics Engine\Graphics Engine.vcxproj`, `Math\Math.vcxproj`,
   `CommonTests\CommonTests.vcxproj`) with explicit `<ClCompile>` and

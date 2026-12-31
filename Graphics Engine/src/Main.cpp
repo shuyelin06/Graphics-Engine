@@ -192,6 +192,8 @@ int WINAPI wWinMain(HINSTANCE hInstance,
     // Begin window messaging loop
     MSG msg = {};
     bool close = false;
+    uint64_t frames_rendered = 0;
+    bool capture_ok = true;
 
     // These variables are being used to enforce the application's framerate.
     const auto fps_limit_inv = duration_cast<system_clock::duration>(
@@ -246,6 +248,14 @@ int WINAPI wWinMain(HINSTANCE hInstance,
 
         visual_system.renderPrepare();
         visual_system.renderPerform();
+        frames_rendered++;
+
+        if (!cmd_args.capture_path.empty() &&
+            frames_rendered == cmd_args.max_frames.value_or(1))
+        {
+            capture_ok =
+                visual_system.captureMainTargetToPNG(cmd_args.capture_path);
+        }
 
         // Update Physics System
         physics_system.pullDatamodelData();
@@ -254,6 +264,11 @@ int WINAPI wWinMain(HINSTANCE hInstance,
 
         // Update Datamodel
         scene_graph.updateAndCleanObjects();
+
+        if (cmd_args.max_frames && frames_rendered >= *cmd_args.max_frames)
+        {
+            close = true;
+        }
 
         // We finished our frame. See how many milliseconds we took
         // and stall (if needed) until the next frame
@@ -269,9 +284,12 @@ int WINAPI wWinMain(HINSTANCE hInstance,
         }
 #endif
 
-        std::this_thread::sleep_until(frame_end);
-        frame_begin = frame_end;
-        frame_end = frame_begin + fps_limit_inv;
+        if (!close)
+        {
+            std::this_thread::sleep_until(frame_end);
+            frame_begin = frame_end;
+            frame_end = frame_begin + fps_limit_inv;
+        }
     }
 
     // Shutdown all systems
@@ -280,7 +298,7 @@ int WINAPI wWinMain(HINSTANCE hInstance,
     Logging::ShutdownLogging();
 
     // Finish
-    return 0;
+    return capture_ok ? 0 : 1;
 }
 
 // Defines the behavior of the window (appearance, user interaction, etc)
