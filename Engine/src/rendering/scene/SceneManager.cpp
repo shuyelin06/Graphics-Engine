@@ -31,9 +31,6 @@ class SceneManagerImpl
     std::mutex mUpdatePacketsLock;
     std::vector<UpdatePacket> mUpdatePackets;
 
-    std::unordered_map<uint32_t, std::unique_ptr<Camera>> cameras;
-    Camera* activeCamera = nullptr;
-
     std::unordered_map<uint32_t, DefaultMeshBlock> meshes;
     std::unordered_set<uint32_t> dirtyMeshes;
 
@@ -44,8 +41,6 @@ class SceneManagerImpl
     void submitUpdatePacket(const UpdatePacket& packet);
 
     void update();
-
-    Camera* getMainCamera();
 
   private:
     void processDirtyMeshes();
@@ -64,8 +59,6 @@ void SceneManager::submitUpdatePacket(const UpdatePacket& packet)
 }
 
 void SceneManager::update() { mImpl->update(); }
-
-Camera* SceneManager::getMainCamera() { return mImpl->getMainCamera(); }
 
 std::unique_ptr<SceneManager> SceneManager::create(VisualSystem* visualSystem)
 {
@@ -169,28 +162,10 @@ void SceneManagerImpl::processDirtyMeshes()
 
 void SceneManagerImpl::processCameraPacket(const UpdatePacket& packet)
 {
-    switch (packet.operation)
+    if (packet.operation == UpdatePacket::Operation::Update)
     {
-    case UpdatePacket::Operation::Create: {
-        assert(!cameras.contains(packet.handle));
-        cameras[packet.handle] = std::make_unique<Camera>();
-        // HACK
-        activeCamera = cameras[packet.handle].get();
-    }
-    break;
-
-    case UpdatePacket::Operation::Destroy: {
-        assert(cameras.contains(packet.handle));
-        cameras.erase(packet.handle);
-    }
-    break;
-
-    case UpdatePacket::Operation::Update: {
-        assert(cameras.contains(packet.handle));
-        cameras[packet.handle]->update(
+        mVisualSystem->updateMainCamera(
             std::get<Camera::UpdatePacket>(packet.data));
-    }
-    break;
     }
 }
 
@@ -275,8 +250,6 @@ void SceneManagerImpl::processMeshPacket(const UpdatePacket& packet)
     break;
     }
 }
-
-Camera* SceneManagerImpl::getMainCamera() { return activeCamera; }
 
 } // namespace Graphics
 } // namespace Engine

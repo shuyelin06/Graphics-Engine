@@ -4,6 +4,7 @@
 #include <string>
 
 #include "VisualDebug.h"
+#include "core/Camera.h"
 #include "core/Device.h"
 #include "lights/LightManager.h"
 #include "pipeline/RenderManager.h"
@@ -76,6 +77,8 @@ class VisualSystem
     std::unique_ptr<Terrain2DManager> terrain2D;
     LightManager* light_manager;
 
+    Camera main_camera;
+
     bool wireframeToggle = false;
     uint8_t anisotropicSamples = 4;
 
@@ -85,6 +88,10 @@ class VisualSystem
     // Call these functions to render the scene. Renders an entire scene
     void renderPrepare();
     void renderPerform();
+
+    void updateMainCamera(const CameraDesc& desc);
+    void updateMainCamera(const Camera::UpdatePacket& packet);
+    const Camera& getMainCamera() const { return main_camera; }
 
     bool captureMainTargetToPNG(const std::string& filePath);
 

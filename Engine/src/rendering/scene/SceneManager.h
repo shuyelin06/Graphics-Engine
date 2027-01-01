@@ -54,9 +54,6 @@ class SceneManager
     // Main Update Loop
     void update();
 
-    // Accessors
-    Camera* getMainCamera();
-
   private:
     std::unique_ptr<SceneManagerImpl> mImpl;
     SceneManager();

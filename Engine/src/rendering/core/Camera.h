@@ -13,6 +13,14 @@ using namespace Math;
 
 namespace Graphics
 {
+struct CameraDesc
+{
+    CFrame cframe;
+    float fov = 1.2f;
+    float zNear = 5.f;
+    float zFar = 1500.f;
+};
+
 // Camera Class:
 // Represents the scene's camera, where everything
 // on the screen is rendered from the camera's point of view.
@@ -21,8 +29,9 @@ namespace Graphics
 class Camera
 {
   protected:
-    float fov;
-    float z_near, z_far;
+    float fov = 1.2f;
+    float z_near = 5.f;
+    float z_far = 1500.f;
 
     // Frustum Matrix
     // Projects camera space coordiantes into the normalized
@@ -39,6 +48,8 @@ class Camera
     ~Camera();
 
     // Updating
+    void update(const CameraDesc& desc);
+
     struct UpdatePacket
     {
         enum class Property

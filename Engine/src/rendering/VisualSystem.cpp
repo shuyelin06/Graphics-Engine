@@ -84,8 +84,7 @@ void VisualSystem::initializeMainRenderTargets(Device* device,
 void VisualSystem::renderPerform()
 {
     // Update Performs
-    terrain2D->updatePerform(scene_manager->getMainCamera()->getPosition(),
-                             context.get());
+    terrain2D->updatePerform(main_camera.getPosition(), context.get());
 
     beginRenderFrame();
 
@@ -178,6 +177,16 @@ void VisualSystem::endRenderFrame()
     PROFILE_RESET();
 }
 
+void VisualSystem::updateMainCamera(const CameraDesc& desc)
+{
+    main_camera.update(desc);
+}
+
+void VisualSystem::updateMainCamera(const Camera::UpdatePacket& packet)
+{
+    main_camera.update(packet);
+}
+
 void VisualSystem::renderPrepare()
 {
     // Parse all datamodel update packets since the last frame and update my
@@ -190,7 +199,7 @@ void VisualSystem::renderPrepare()
 
     // Prepare managers for data
     light_manager->updateSunDirection(Vector3(0, -1, 0));
-    light_manager->updateSunCascades(scene_manager->getMainCamera()->frustum());
+    light_manager->updateSunCascades(main_camera.frustum());
     light_manager->resetShadowCasters();
     light_manager->clusterShadowCasters();
 
@@ -200,18 +209,17 @@ void VisualSystem::renderPrepare()
     // Promote any newly-ready pending draw blocks into the active draw set
     render_manager->prepare();
 
-    Camera* camera = scene_manager->getMainCamera();
     std::shared_ptr<Texture> target = render_targets->colorMain;
     RenderView mainView;
-    mainView.position = camera->getPosition();
-    mainView.zNear = camera->getZNear();
-    mainView.direction = camera->forward();
-    mainView.zFar = camera->getZFar();
-    mainView.mWorldToLocal = camera->getWorldToCameraMatrix();
-    mainView.mLocalToFrustum = camera->getFrustumMatrix();
+    mainView.position = main_camera.getPosition();
+    mainView.zNear = main_camera.getZNear();
+    mainView.direction = main_camera.forward();
+    mainView.zFar = main_camera.getZFar();
+    mainView.mWorldToLocal = main_camera.getWorldToCameraMatrix();
+    mainView.mLocalToFrustum = main_camera.getFrustumMatrix();
     mainView.viewport =
         Vector4((float)target->getWidth(), (float)target->getHeight(),
-                camera->getZNear(), camera->getZFar());
+                main_camera.getZNear(), main_camera.getZFar());
     mainView.renderTarget = render_targets->colorMainTarget;
     mainView.depthStencil = render_targets->depthTarget;
     render_manager->setMainView(mainView);

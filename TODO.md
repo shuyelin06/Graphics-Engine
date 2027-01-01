@@ -80,10 +80,10 @@ executes rendering (kept read-only on scene state so it can go wide later).
 Remove slices below as they complete.
 
 - [ ] **Slice 1 — Core Rendering APIs & Legacy Datamodel Removal:**
-  - `RenderManager`: rename `DrawBlockKey` to strongly-typed `DrawBlockHandle`, skip unready `DrawBlock`s (`!mesh->ready || !material->ready()`) in `buildVisibleSet()`, add `updateDrawBlock(handle, block)`, and fix the `drawBlock.instanceData == nullptr` typo in `updateInstanceData()`.
-  - `Camera` + `VisualSystem`: add `CameraDesc` (`CFrame`, `fov`, `zNear`, `zFar`) and single main-camera update on `VisualSystem`.
-  - `LightManager` + `ShadowLight`: separate sun cascades from `SlotMap<ShadowLight>`, remove `DMBinding`/`DMLight` (fixing the leaked `new Object("Unknown")` in `createSunLight` and double-push in `onObjectCreate`), keep `ShadowMapQuality` internal, add strongly-typed `LightHandle`, `LightDesc` (`CFrame`, `Color`, `brightness`, `range`) + `LightDirtyFlags`, `SunDesc` (`direction`) + `SunDirtyFlags`, and remove the hardcoded per-frame `updateSunDirection` in `VisualSystem::renderPrepare()`.
-  - Cut over `Main.cpp` to the new APIs and delete `Engine/src/datamodel/`, `SceneListener.*`, and `SceneManager.*`.
+  - [x] `RenderManager` + `SlotMap`: renamed `DrawBlockKey` to strongly-typed `DrawBlockHandle`, split external `handleTable` from hot-path `activeDrawBlocks` + `pendingDrawBlocks` (promoted in `RenderManager::prepare()` during `VisualSystem::renderPrepare()`), added `SlotMap::getCapacity()`/`getSize()`/`empty()`/`erase(Iterator)` and slot cleanup on `destroy()`, and fixed the `drawBlock.instanceData == nullptr` typo in `updateInstanceData()`. (Atomic `replaceDrawBlock` via pending queue deferred for later.)
+  - [x] `Camera` + `VisualSystem`: added `CameraDesc` (`CFrame`, `fov`, `zNear`, `zFar`), `Camera::update(const CameraDesc&)`, and an always-valid `VisualSystem::main_camera` updated via `VisualSystem::updateMainCamera(...)` (forwarding legacy `SceneManager` camera packets directly into it until cutover).
+  - [ ] `LightManager` + `ShadowLight`: separate sun cascades from `SlotMap<ShadowLight>`, remove `DMBinding`/`DMLight` (fixing the leaked `new Object("Unknown")` in `createSunLight` and double-push in `onObjectCreate`), keep `ShadowMapQuality` internal, add strongly-typed `LightHandle`, `LightDesc` (`CFrame`, `Color`, `brightness`, `range`) + `LightDirtyFlags`, `SunDesc` (`direction`) + `SunDirtyFlags`, and remove the hardcoded per-frame `updateSunDirection` in `VisualSystem::renderPrepare()`.
+  - [ ] Cut over `Main.cpp` to the new APIs and delete `Engine/src/datamodel/`, `SceneListener.*`, and `SceneManager.*`.
 - [ ] **Slice 2 — `Scene` Frontend, ImGui Editor & Portable Scene Files:**
   - Implement lightweight `Scene` entity storing descriptors, dirty bits, and subsystem handles, with a flush step wired into `VisualSystem::renderPrepare()`.
   - Add ImGui scene inspector/editor mutating `Scene` + dirty bits.

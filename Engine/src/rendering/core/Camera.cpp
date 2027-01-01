@@ -13,8 +13,21 @@ namespace Engine
 namespace Graphics
 {
 // --- Camera ---
-Camera::Camera() = default;
+Camera::Camera()
+    : local_to_world_matrix(Matrix4::Identity())
+{
+    computeFrustumMatrix();
+}
 Camera::~Camera() = default;
+
+void Camera::update(const CameraDesc& desc)
+{
+    local_to_world_matrix = desc.cframe.generateLocalMatrix();
+    fov = desc.fov;
+    z_near = desc.zNear;
+    z_far = desc.zFar;
+    computeFrustumMatrix();
+}
 
 void Camera::update(const UpdatePacket& packet)
 {
