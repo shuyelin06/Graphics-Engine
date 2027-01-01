@@ -194,13 +194,6 @@
     <ClCompile Include="include\lodepng\lodepng.cpp" />
     <ClCompile Include="include\stb\stb_image.cpp" />
     <ClCompile Include="src\core\JobGraph.cpp" />
-    <ClCompile Include="src\datamodel\Bindable.cpp" />
-    <ClCompile Include="src\datamodel\core\DMTracking.cpp" />
-    <ClCompile Include="src\datamodel\DMBinding.cpp" />
-    <ClCompile Include="src\datamodel\objects\DMCamera.cpp" />
-    <ClCompile Include="src\datamodel\objects\DMLight.cpp" />
-    <ClCompile Include="src\datamodel\objects\DMMesh.cpp" />
-    <ClCompile Include="src\datamodel\SceneGraph.cpp" />
     <ClCompile Include="src\rendering\core\d3d11\D3D11Buffer.cpp" />
     <ClCompile Include="src\rendering\core\d3d11\D3D11Device.cpp" />
     <ClCompile Include="src\rendering\core\d3d11\D3D11PassTracker.cpp" />
@@ -210,8 +203,6 @@
     <ClCompile Include="src\rendering\pipeline\RenderManager.cpp" />
     <ClCompile Include="src\rendering\postfx\PostFXManager.cpp" />
     <ClCompile Include="src\rendering\resources\MaterialManager.cpp" />
-    <ClCompile Include="src\rendering\scene\SceneListener.cpp" />
-    <ClCompile Include="src\rendering\scene\SceneManager.cpp" />
     <ClCompile Include="src\rendering\terrain2D\HeightMapGenerator.cpp" />
     <ClCompile Include="src\rendering\terrain2D\Terrain2DManager.cpp" />
     <ClCompile Include="src\core\CommandLine.cpp" />
@@ -221,7 +212,6 @@
     <ClCompile Include="src\input\FlyCameraController.cpp" />
     <ClCompile Include="src\input\InputState.cpp" />
     <ClCompile Include="src\input\EventHandler.cpp" />
-    <ClCompile Include="src\datamodel\Object.cpp" />
     <ClCompile Include="src\input\InputSystem.cpp" />
     <ClCompile Include="src\Main.cpp" />
     <ClCompile Include="src\rendering\core\Mesh.cpp" />
@@ -262,16 +252,7 @@
     <ClInclude Include="src\core\PoolAllocator.h" />
     <ClInclude Include="src\core\StackString.h" />
     <ClInclude Include="src\core\UniqueFunction.h" />
-    <ClInclude Include="src\datamodel\Bindable.h" />
     <ClInclude Include="src\core\ThreadPool.h" />
-    <ClInclude Include="src\datamodel\core\DMCore.h" />
-    <ClInclude Include="src\datamodel\core\DMEvent.h" />
-    <ClInclude Include="src\datamodel\core\DMListener.h" />
-    <ClInclude Include="src\datamodel\core\DMTracking.h" />
-    <ClInclude Include="src\datamodel\DMBinding.h" />
-    <ClInclude Include="src\datamodel\objects\DMCamera.h" />
-    <ClInclude Include="src\datamodel\objects\DMLight.h" />
-    <ClInclude Include="src\datamodel\objects\DMMesh.h" />
     <ClInclude Include="src\rendering\core\Buffer.h" />
     <ClInclude Include="src\rendering\core\d3d11\D3D11Buffer.h" />
     <ClInclude Include="src\rendering\core\d3d11\D3D11Device.h" />
@@ -287,8 +268,6 @@
     <ClInclude Include="src\rendering\core\RenderPass.h" />
     <ClInclude Include="src\rendering\postfx\PostFXManager.h" />
     <ClInclude Include="src\rendering\resources\MaterialManager.h" />
-    <ClInclude Include="src\rendering\scene\SceneListener.h" />
-    <ClInclude Include="src\rendering\scene\SceneManager.h" />
     <ClInclude Include="src\rendering\terrain2D\HeightMapGenerator.h" />
     <ClInclude Include="src\rendering\terrain2D\TerrainMaterialStore.h" />
     <ClInclude Include="src\rendering\terrain2D\Terrain2DManager.h" />
@@ -296,7 +275,6 @@
     <ClInclude Include="src\rendering\core\Material.h" />
     <ClInclude Include="src\rendering\lights\LightDataGPU.h" />
     <ClInclude Include="src\rendering\resources\files\FileReader.h" />
-    <ClInclude Include="src\datamodel\SceneGraph.h" />
     <ClInclude Include="src\rendering\terrain2D\TerrainUtil.h" />
     <ClInclude Include="src\input\SymbolData.h" />
     <ClInclude Include="src\rendering\lights\LightManager.h" />
@@ -315,7 +293,6 @@
     <ClInclude Include="src\input\InputState.h" />
     <ClInclude Include="src\input\EventHandler.h" />
     <ClInclude Include="src\input\EventData.h" />
-    <ClInclude Include="src\datamodel\Object.h" />
     <ClInclude Include="src\input\InputSystem.h" />
     <ClInclude Include="src\rendering\core\Mesh.h" />
     <ClInclude Include="src\rendering\resources\MeshBuilder.h" />

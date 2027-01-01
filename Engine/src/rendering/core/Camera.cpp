@@ -29,38 +29,6 @@ void Camera::update(const CameraDesc& desc)
     computeFrustumMatrix();
 }
 
-void Camera::update(const UpdatePacket& packet)
-{
-    using CameraProperty = UpdatePacket::Property;
-
-    switch (packet.type)
-    {
-    case CameraProperty::LocalMatrix: {
-        const Matrix4& matrix = std::get<Matrix4>(packet.data);
-        local_to_world_matrix = matrix;
-    }
-    break;
-
-    case CameraProperty::FOV: {
-        fov = std::get<float>(packet.data);
-        computeFrustumMatrix();
-    }
-    break;
-
-    case CameraProperty::ZNear: {
-        z_near = std::get<float>(packet.data);
-        computeFrustumMatrix();
-    }
-    break;
-
-    case CameraProperty::ZFar: {
-        z_far = std::get<float>(packet.data);
-        computeFrustumMatrix();
-    }
-    break;
-    }
-}
-
 void Camera::computeFrustumMatrix()
 {
     Matrix4 projection_matrix = Matrix4();

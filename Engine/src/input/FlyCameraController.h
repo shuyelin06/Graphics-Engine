@@ -1,7 +1,7 @@
 #pragma once
 
+#include "math/CFrame.h"
 #include "math/Quaternion.h"
-#include "math/Transform.h"
 #include "math/Vector3.h"
 
 namespace Engine
@@ -19,7 +19,7 @@ class FlyCameraController
     float prev_y = 0.f;
 
   public:
-    void update(Math::Transform& transform, float delta_time);
+    void update(Math::CFrame& cframe, float delta_time);
 };
 
 } // namespace Input

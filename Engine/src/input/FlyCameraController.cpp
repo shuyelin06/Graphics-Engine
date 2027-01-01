@@ -9,22 +9,22 @@ using namespace Math;
 namespace Input
 {
 
-void FlyCameraController::update(Transform& transform, float delta_time)
+void FlyCameraController::update(CFrame& cframe, float delta_time)
 {
     Vector3 movementVector = Vector3(0, 0, 0);
 
     if (InputState::IsSymbolActive(KEY_W))
-        movementVector += transform.forward();
+        movementVector += cframe.forward();
     if (InputState::IsSymbolActive(KEY_S))
-        movementVector += transform.backward();
+        movementVector += cframe.backward();
     if (InputState::IsSymbolActive(KEY_A))
-        movementVector += transform.left();
+        movementVector += cframe.left();
     if (InputState::IsSymbolActive(KEY_D))
-        movementVector += transform.right();
+        movementVector += cframe.right();
     if (InputState::IsSymbolActive(KEY_Q))
-        movementVector += transform.down();
+        movementVector += cframe.down();
     if (InputState::IsSymbolActive(KEY_E))
-        movementVector += transform.up();
+        movementVector += cframe.up();
 
     constexpr float ACCELERATION = 20.0f;
     constexpr float DECAY = 10.0f;
@@ -53,7 +53,7 @@ void FlyCameraController::update(Transform& transform, float delta_time)
         yRotation *=
             Quaternion::RotationAroundAxis(Vector3::PositiveX(), y_delta * 5.0f);
 
-        transform.setRotation(xRotation * yRotation);
+        cframe.setRotation(xRotation * yRotation);
     }
 
     prev_x = new_pos_x;
@@ -65,7 +65,7 @@ void FlyCameraController::update(Transform& transform, float delta_time)
     {
         velocity *= TERMINAL_VELOCITY / speed;
     }
-    transform.offsetPosition(velocity * delta_time);
+    cframe.offsetPosition(velocity * delta_time);
 }
 
 } // namespace Input

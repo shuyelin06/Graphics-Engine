@@ -25,7 +25,15 @@ class CFrame
     const Quaternion& getRotation() const;
 
     void setPosition(const Vector3& newPosition);
+    void offsetPosition(const Vector3& offset);
     void setRotation(const Quaternion& newRotation);
+
+    Vector3 forward() const;
+    Vector3 backward() const;
+    Vector3 right() const;
+    Vector3 left() const;
+    Vector3 up() const;
+    Vector3 down() const;
 
     Matrix4 generateLocalMatrix() const;
 };

@@ -11,8 +11,6 @@
 #include "postfx/PostFXManager.h"
 #include "resources/MaterialManager.h"
 #include "resources/ResourceManager.h"
-#include "scene/SceneListener.h"
-#include "scene/SceneManager.h"
 #include "terrain2D/Terrain2DManager.h"
 
 struct ID3D11Device;
@@ -20,14 +18,10 @@ struct ID3D11DeviceContext;
 
 namespace Engine
 {
-using namespace Datamodel;
-
 namespace Graphics
 {
 class Texture;
 
-class SceneListener;
-class SceneManager;
 class ResourceManager;
 class MaterialManager;
 class PostFXManager;
@@ -72,8 +66,6 @@ class VisualSystem
     std::unique_ptr<RenderManager> render_manager;
     std::unique_ptr<PostFXManager> postfx_manager;
 
-    std::unique_ptr<SceneListener> scene_listener;
-    std::unique_ptr<SceneManager> scene_manager;
     std::unique_ptr<Terrain2DManager> terrain2D;
     LightManager* light_manager;
 
@@ -90,7 +82,6 @@ class VisualSystem
     void renderPerform();
 
     void updateMainCamera(const CameraDesc& desc);
-    void updateMainCamera(const Camera::UpdatePacket& packet);
     const Camera& getMainCamera() const { return main_camera; }
 
     bool captureMainTargetToPNG(const std::string& filePath);
@@ -100,8 +91,6 @@ class VisualSystem
     ResourceManager* getResourceManager() const { return resource_manager.get(); }
     MaterialManager* getMaterialManager() const { return material_manager.get(); }
     PostFXManager* getPostFXManager() const { return postfx_manager.get(); }
-    SceneListener* getSceneListener() const { return scene_listener.get(); }
-    SceneManager* getSceneManager() const { return scene_manager.get(); }
     RenderManager* getRenderManager() const { return render_manager.get(); }
     LightManager* getLightManager() const { return light_manager; }
     VisualDebug* getVisualDebug() const { return visual_debug.get(); };

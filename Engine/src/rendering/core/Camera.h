@@ -1,7 +1,5 @@
 #pragma once
 
-#include <variant>
-
 #include "math/CFrame.h"
 #include "math/Matrix4.h"
 
@@ -49,21 +47,6 @@ class Camera
 
     // Updating
     void update(const CameraDesc& desc);
-
-    struct UpdatePacket
-    {
-        enum class Property
-        {
-            LocalMatrix,
-            FOV,
-            ZNear,
-            ZFar,
-        };
-        Property type;
-
-        std::variant<Matrix4, float> data;
-    };
-    void update(const UpdatePacket& packet);
 
     // Get the camera's attributes
     const Vector3 forward() const;

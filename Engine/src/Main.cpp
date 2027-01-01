@@ -33,16 +33,11 @@
 #include "GlobalConfig.h"
 #include "core/CommandLine.h"
 #include "core/ThreadPool.h"
-#include "datamodel/SceneGraph.h"
 #include "input/FlyCameraController.h"
 #include "input/InputSystem.h"
-#include "rendering/VisualSystem.h"
-#include "rendering/scene/SceneListener.h"
-
-#include "datamodel/objects/DMCamera.h"
-#include "datamodel/objects/DMMesh.h"
-
+#include "rendering/ImGui.h"
 #include "rendering/VisualDebug.h"
+#include "rendering/VisualSystem.h"
 
 #include "util/RenderDoc.h"
 
@@ -57,7 +52,6 @@
 
 using namespace std::chrono;
 using namespace Engine;
-using namespace Engine::Datamodel;
 using namespace Engine::Input;
 using namespace Engine::Graphics;
 
@@ -129,30 +123,35 @@ int WINAPI wWinMain(HINSTANCE hInstance,
     VisualSystem visual_system = VisualSystem(hwnd);
 
     // --- Create my Scene ---
-    Datamodel::RegisterDatamodelListener(visual_system.getSceneListener());
-    Scene scene_graph = Scene();
-
-    Object* root = new Object("Unknown");
-    root->setName("Root");
-    scene_graph.addObject(root);
-
-    // Bind a Camera
-    Object* camera = new Object("Unknown");
-    camera->setName("CameraRig");
-    camera->getTransform().offsetPosition(Vector3(0, 75, 0));
-    camera->addChild(new DMCamera());
-    root->addChild(camera);
+    CameraDesc camera_desc;
+    camera_desc.cframe.setPosition(Vector3(0, 75, 0));
+    visual_system.updateMainCamera(camera_desc);
 
     FlyCameraController fly_camera;
 
     // Extra
-    auto createMesh = [&root](const Vector3& position, float scale) {
-        DMMesh* mesh = new DMMesh();
-        mesh->setMeshFile("Macaroni3.gltf");
-        mesh->setColorMapFile("MacTex.png");
-        mesh->getTransform().setPosition(position);
-        mesh->getTransform().setScale(scale, scale, scale);
-        root->addChild(mesh);
+    auto createMesh = [&visual_system](const Vector3& position, float scale) {
+        std::shared_ptr<Geometry> mesh =
+            visual_system.getResourceManager()->LoadMeshFromFile(
+                "Macaroni3.gltf");
+        MaterialManager::DefaultMaterialParams materialParams;
+        materialParams.colormap = "MacTex.png";
+        std::shared_ptr<Material> material =
+            visual_system.getMaterialManager()->createMaterial(materialParams);
+
+        DrawBlock drawBlock;
+        drawBlock.initialize(mesh, material);
+        DrawBlockHandle handle =
+            visual_system.getRenderManager()->addDrawBlock(drawBlock);
+
+        InstanceData instanceData{};
+        instanceData.mLocalToWorld = Matrix4::T_Translate(position) *
+                                     Matrix4::T_Scale(scale, scale, scale);
+        instanceData.mNormalTransform =
+            instanceData.mLocalToWorld.inverse().transpose();
+        visual_system.getRenderManager()->updateInstanceData(handle,
+                                                             instanceData);
+        return handle;
     };
 
     createMesh(Vector3(0, 0, 0), 250.f);
@@ -196,11 +195,9 @@ int WINAPI wWinMain(HINSTANCE hInstance,
         }
 
 #if defined(_DEBUG) // ImGui Display
-        scene_graph.imGuiDisplay();
-
         if (ImGui::BeginMenu("Core"))
         {
-            const Vector3& cam_pos = camera->getTransform().getPosition();
+            const Vector3& cam_pos = camera_desc.cframe.getPosition();
             ImGui::Text("Position: %f %f %f", cam_pos.x, cam_pos.y, cam_pos.z);
             ImGui::Separator();
             ImGui::Text("FPS: %i", prev_fps_count);
@@ -217,7 +214,8 @@ int WINAPI wWinMain(HINSTANCE hInstance,
 
         // Dispatch Input Data
         input_system.update();
-        fly_camera.update(camera->getTransform(), 1.f / FRAMES_PER_SECOND);
+        fly_camera.update(camera_desc.cframe, 1.f / FRAMES_PER_SECOND);
+        visual_system.updateMainCamera(camera_desc);
 
         visual_system.renderPrepare();
         visual_system.renderPerform();
@@ -229,9 +227,6 @@ int WINAPI wWinMain(HINSTANCE hInstance,
             capture_ok =
                 visual_system.captureMainTargetToPNG(cmd_args.capture_path);
         }
-
-        // Update Datamodel
-        scene_graph.updateAndCleanObjects();
 
         if (cmd_args.max_frames && frames_rendered >= *cmd_args.max_frames)
         {

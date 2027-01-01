@@ -37,10 +37,6 @@ VisualSystem::VisualSystem(HWND window)
     render_manager = RenderManager::create(this);
     postfx_manager = PostFXManager::create(this);
 
-    // Initialize each of my managers with the resources they need
-    scene_listener = SceneListener::create(this);
-    scene_manager = SceneManager::create(this);
-
     light_manager = new LightManager(this, device, 4096);
     terrain2D = Terrain2DManager::create(this);
 
@@ -182,19 +178,8 @@ void VisualSystem::updateMainCamera(const CameraDesc& desc)
     main_camera.update(desc);
 }
 
-void VisualSystem::updateMainCamera(const Camera::UpdatePacket& packet)
-{
-    main_camera.update(packet);
-}
-
 void VisualSystem::renderPrepare()
 {
-    // Parse all datamodel update packets since the last frame and update my
-    // rendering systems.
-    scene_listener->update();
-
-    scene_manager->update();
-
     // Prepare managers for data
     light_manager->updateSunDirection(Vector3(0, -1, 0));
     light_manager->updateSunCascades(main_camera.frustum());

@@ -79,11 +79,6 @@ future datamodel layers, or an MCP server all mutate `Scene` and set dirty bits;
 executes rendering (kept read-only on scene state so it can go wide later).
 Remove slices below as they complete.
 
-- [ ] **Slice 1 — Core Rendering APIs & Legacy Datamodel Removal:**
-  - [x] `RenderManager` + `SlotMap`: renamed `DrawBlockKey` to strongly-typed `DrawBlockHandle`, split external `handleTable` from hot-path `activeDrawBlocks` + `pendingDrawBlocks` (promoted in `RenderManager::prepare()` during `VisualSystem::renderPrepare()`), added `SlotMap::getCapacity()`/`getSize()`/`empty()`/`erase(Iterator)` and slot cleanup on `destroy()`, and fixed the `drawBlock.instanceData == nullptr` typo in `updateInstanceData()`. (Atomic `replaceDrawBlock` via pending queue deferred for later.)
-  - [x] `Camera` + `VisualSystem`: added `CameraDesc` (`CFrame`, `fov`, `zNear`, `zFar`), `Camera::update(const CameraDesc&)`, and an always-valid `VisualSystem::main_camera` updated via `VisualSystem::updateMainCamera(...)` (forwarding legacy `SceneManager` camera packets directly into it until cutover).
-  - [x] `LightManager` + `ShadowLight`: decoupled from `DMBinding` / `DMLight` / `SceneGraph` (removing `onObjectCreate`, `pullDatamodelData`, and the leaked `new Object("Unknown")` in `createSunLight`), keeping hardcoded sun lighting until lighting is re-enabled in Slice 3.
-  - [ ] Cut over `Main.cpp` to the new APIs and delete `Engine/src/datamodel/`, `SceneListener.*`, and `SceneManager.*`.
 - [ ] **Slice 2 — `Scene` Frontend, ImGui Editor & Portable Scene Files:**
   - Implement lightweight `Scene` entity storing descriptors, dirty bits, and subsystem handles, with a flush step wired into `VisualSystem::renderPrepare()`.
   - Add ImGui scene inspector/editor mutating `Scene` + dirty bits.
