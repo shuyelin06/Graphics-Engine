@@ -23,6 +23,11 @@ feature end-to-end, respect this boundary:
   learning lab, critique designs with questions rather than replacing them,
   stop on wrong predictions to investigate the mental-model gap, and prefer
   `REVIEW:` question comments over silent rewrites of user-written logic.
+- **Default incremental working loop:** unless the user asks otherwise, apply
+  changes in small, isolated, **unstaged** increments where each step builds
+  and can be tested on its own. Then stop so the user can review the diff,
+  request tweaks, and stage/commit it before moving to the next step. Always
+  pause and ask when a non-arbitrary design decision comes up.
 
 ## Build and test
 

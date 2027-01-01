@@ -33,6 +33,8 @@ latent bugs spotted during audits, and upcoming learning-lab work.
 
 ### Engine & Shaders (spotted during Point A / audits)
 - [ ] **`Camera::getPosition()` dangling reference:** `Engine/src/rendering/core/Camera.cpp` (`L79-L84`) returns `const Vector3&` to a local temporary (`warning C4172` in Release LTCG).
+- [ ] **`Camera::forward()` translation bug:** `Engine/src/rendering/core/Camera.cpp` (`L74-L78`) multiplies `local_to_world_matrix * Vector4(0, 0, 1, 1)` (`w = 1` adds camera position to the forward vector instead of using `w = 0`).
+- [ ] **`TextureAtlas` deallocation / slot reuse:** `Engine/src/rendering/core/TextureAtlas.*` only supports `allocateTexture(...)` with no `freeTexture(...)`, so destroying local lights cannot reclaim shadow atlas space yet.
 - [ ] **Hardcoded camera aspect ratio:** `Camera.cpp` hardcodes `ASPECT_RATIO (1920.f / 1080.f)` independently of the `960x640` window size in `Main.cpp`.
 - [ ] **Frustum culling inactive for meshes:** `SceneManager` does not populate `DrawBlockImpl::extents`, so `RenderManager::buildVisibleSet` skips OBB frustum culling.
 - [ ] **Pre-existing HLSL compiler warnings (surfaced by `--check-shaders --no-cache`):**
@@ -64,3 +66,28 @@ latent bugs spotted during audits, and upcoming learning-lab work.
   - Create `Hub/skills/lab/SKILL.md` for coding-agent lab sessions.
   - Extend `Hub/skills/tutor/scripts/tutor.py` to track lab milestones and record engine-implementation evidence (keeping in-site `tutor_agent.py` sandboxed inside `Hub`).
   - Surface lab progress on Hub topic pages.
+
+---
+
+## 5. Scene Frontend & Rendering API Migration (Incremental)
+
+Target architecture: a lightweight `Scene` frontend holds user-facing descriptors,
+dirty bits, and strongly-typed rendering handles. ImGui, file import/export,
+future datamodel layers, or an MCP server all mutate `Scene` and set dirty bits;
+`VisualSystem::renderPrepare()` flushes dirty state into per-subsystem APIs
+(`RenderManager`, `LightManager`, `Terrain2DManager`) while `renderPerform()`
+executes rendering (kept read-only on scene state so it can go wide later).
+Remove slices below as they complete.
+
+- [ ] **Slice 1 — Core Rendering APIs & Legacy Datamodel Removal:**
+  - `RenderManager`: rename `DrawBlockKey` to strongly-typed `DrawBlockHandle`, skip unready `DrawBlock`s (`!mesh->ready || !material->ready()`) in `buildVisibleSet()`, add `updateDrawBlock(handle, block)`, and fix the `drawBlock.instanceData == nullptr` typo in `updateInstanceData()`.
+  - `Camera` + `VisualSystem`: add `CameraDesc` (`CFrame`, `fov`, `zNear`, `zFar`) and single main-camera update on `VisualSystem`.
+  - `LightManager` + `ShadowLight`: separate sun cascades from `SlotMap<ShadowLight>`, remove `DMBinding`/`DMLight` (fixing the leaked `new Object("Unknown")` in `createSunLight` and double-push in `onObjectCreate`), keep `ShadowMapQuality` internal, add strongly-typed `LightHandle`, `LightDesc` (`CFrame`, `Color`, `brightness`, `range`) + `LightDirtyFlags`, `SunDesc` (`direction`) + `SunDirtyFlags`, and remove the hardcoded per-frame `updateSunDirection` in `VisualSystem::renderPrepare()`.
+  - Cut over `Main.cpp` to the new APIs and delete `Engine/src/datamodel/`, `SceneListener.*`, and `SceneManager.*`.
+- [ ] **Slice 2 — `Scene` Frontend, ImGui Editor & Portable Scene Files:**
+  - Implement lightweight `Scene` entity storing descriptors, dirty bits, and subsystem handles, with a flush step wired into `VisualSystem::renderPrepare()`.
+  - Add ImGui scene inspector/editor mutating `Scene` + dirty bits.
+  - Add portable scene import/export and wire `--scene` in `CommandLine` / `Main.cpp` (already supported by `scripts/run.ps1` and the launcher).
+- [ ] **Slice 3 — Subsystem Readiness & Future Frontends:**
+  - `Terrain2DManager`: expose singleton `TerrainDesc` + dirty bits (including `enabled`) on `VisualSystem`, and move quadtree / draw-block mutations out of `renderPerform()` into `renderPrepare()`.
+  - Optional future MCP server frontend driving `Scene` so agents can construct/edit test scenes.
