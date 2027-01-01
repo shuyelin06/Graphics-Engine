@@ -11,54 +11,65 @@ namespace Engine
 namespace Math
 {
 // Default Constructor:
-// Initializes transform with all properties set to 0
+// Initializes transform with identity CFrame and unit scale
 Transform::Transform()
+    : cframe()
+    , scale(1, 1, 1)
 {
-    position_local = Vector3(0, 0, 0);
-    rotation = Quaternion::Identity();
-    scale = Vector3(1, 1, 1);
+}
+
+Transform::Transform(const CFrame& cframe, const Vector3& scale)
+    : cframe(cframe)
+    , scale(scale)
+{
+}
+
+const CFrame& Transform::getCFrame() const
+{
+    return cframe;
+}
+
+void Transform::setCFrame(const CFrame& newCFrame)
+{
+    cframe = newCFrame;
 }
 
 // GetPosition:
 // Gets an object's position
 const Vector3& Transform::getPosition() const
 {
-    return position_local;
+    return cframe.getPosition();
 }
 
 // SetPosition:
 // Changes the transform's position by setting it to given values
 void Transform::setPosition(float x, float y, float z)
 {
-    position_local.x = x;
-    position_local.y = y;
-    position_local.z = z;
+    cframe.setPosition(Vector3(x, y, z));
 }
 
 void Transform::setPosition(const Vector3& pos)
 {
-    setPosition(pos.x, pos.y, pos.z);
+    cframe.setPosition(pos);
 }
 
 // OffsetPosition:
 // Changes the transform's position by adding given values to it
 void Transform::offsetPosition(float x, float y, float z)
 {
-    position_local.x = position_local.x + x;
-    position_local.y = position_local.y + y;
-    position_local.z = position_local.z + z;
+    cframe.offsetPosition(Vector3(x, y, z));
 }
 
 void Transform::offsetPosition(const Vector3& offset)
 {
-    offsetPosition(offset.x, offset.y, offset.z);
+    cframe.offsetPosition(offset);
 }
 
 // GetRotation:
 // Returns an object's rotation
 const Quaternion& Transform::getRotation() const
 {
-    return rotation;
+    return cframe.getRotation();
 }
 
 // Set Viewng Direction:
@@ -82,26 +93,26 @@ void Transform::setViewDirection(const Vector3& direc)
     const Quaternion z_rotate =
         Quaternion::RotationAroundAxis(Vector3::PositiveZ(), phi);
 
-    rotation = z_rotate * y_rotate;
+    cframe.setRotation(z_rotate * y_rotate);
 }
 
 // LookAt:
 // Sets the viewing direction so that the +Z axis is facing the target point
 void Transform::lookAt(const Vector3& target)
 {
-    setViewDirection(target - position_local);
+    setViewDirection(target - cframe.getPosition());
 }
 
 // SetRotation:
 void Transform::setRotation(const Quaternion& quaternion)
 {
-    rotation = quaternion;
+    cframe.setRotation(quaternion);
 }
 
 // Changes the transform's rotation to theta degrees around some axis in space
 void Transform::setRotation(const Vector3& axis, float theta)
 {
-    rotation = Quaternion::RotationAroundAxis(axis, theta);
+    cframe.setRotation(Quaternion::RotationAroundAxis(axis, theta));
 }
 
 // OffsetRotation
@@ -109,7 +120,7 @@ void Transform::setRotation(const Vector3& axis, float theta)
 void Transform::offsetRotation(const Vector3& axis, float theta)
 {
     const Quaternion newRotation = Quaternion::RotationAroundAxis(axis, theta);
-    rotation *= newRotation;
+    cframe.setRotation(cframe.getRotation() * newRotation);
 }
 
 // GetScale:
@@ -145,8 +156,7 @@ void Transform::offsetScale(float x, float y, float z)
 // equivalent to the rotated Z-axis.
 Vector3 Transform::forward(void) const
 {
-    const Vector4 result = rotationMatrix() * Vector4::PositiveZW();
-    return result.xyz();
+    return cframe.forward();
 }
 
 // BackwardVector:
@@ -154,7 +164,7 @@ Vector3 Transform::forward(void) const
 // This is equivalent to the rotated negative Z-axis
 Vector3 Transform::backward(void) const
 {
-    return -forward();
+    return cframe.backward();
 }
 
 // RightVector:
@@ -162,8 +172,7 @@ Vector3 Transform::backward(void) const
 // This is equivalent to the rotated X-axis
 Vector3 Transform::right(void) const
 {
-    const Vector4 result = rotationMatrix() * Vector4::PositiveXW();
-    return result.xyz();
+    return cframe.right();
 }
 
 // LeftVector
@@ -171,7 +180,7 @@ Vector3 Transform::right(void) const
 // This is equivalent to the rotated negative X-axis.
 Vector3 Transform::left(void) const
 {
-    return -right();
+    return cframe.left();
 }
 
 // UpVector:
@@ -179,8 +188,7 @@ Vector3 Transform::left(void) const
 // This is equivalent to the rotated Y-axis.
 Vector3 Transform::up(void) const
 {
-    Vector4 result = rotationMatrix() * Vector4::PositiveYW();
-    return result.xyz();
+    return cframe.up();
 }
 
 // DownVector:
@@ -188,7 +196,7 @@ Vector3 Transform::up(void) const
 // This is equivalent to the rotated negative Y-axis.
 Vector3 Transform::down(void) const
 {
-    return -up();
+    return cframe.down();
 }
 
 // TransformMatrix:
@@ -196,34 +204,29 @@ Vector3 Transform::down(void) const
 // and translations for a given transform
 Matrix4 Transform::transformMatrix(void) const
 {
-    // Generate the transformation matrices
-    const Matrix4 m_scale =
-        Matrix4::T_Scale(scale.x, scale.y, scale.z);       // Scale
-    const Matrix4 m_rotation = rotation.rotationMatrix4(); // Rotation
-    const Matrix4 m_translation =
-        Matrix4::T_Translate(position_local); // Translation
-
-    // Build final matrix
-    // Left matrix gets precedence, as we are performing row-major
-    // multiplication
-    return m_translation * m_rotation * m_scale;
+    // CFrame::generateLocalMatrix() computes T * R, so (T * R) * S = T * R * S
+    return cframe.generateLocalMatrix() * scaleMatrix();
 }
 
 // ScaleMatrix:
 // Returns the scale matrix for the transform
 Matrix4 Transform::scaleMatrix(void) const
 {
-    return Matrix4(scale.x, 0, 0, 0, // R1
-                   0, scale.y, 0, 0, // R2
-                   0, 0, scale.z, 0, // R3
-                   0, 0, 0, 1);      // R4
-};
+    return Matrix4::T_Scale(scale.x, scale.y, scale.z);
+}
 
 // RotationMatrix:
 // Returns the rotation matrix for the transform
 Matrix4 Transform::rotationMatrix(void) const
 {
-    return rotation.rotationMatrix4();
+    return cframe.getRotation().rotationMatrix4();
+}
+
+// TranslationMatrix:
+// Returns the translation matrix for the transform
+Matrix4 Transform::translationMatrix(void) const
+{
+    return Matrix4::T_Translate(cframe.getPosition());
 }
 
 } // namespace Math

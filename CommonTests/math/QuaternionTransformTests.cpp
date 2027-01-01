@@ -157,6 +157,18 @@ TEST(CFrameTest, LocalMatrixAppliesRotationThenTranslation)
     const Vector4 worldPt =
         cf.generateLocalMatrix() * Vector4(1.0f, 0.0f, 0.0f, 1.0f);
     ExpectVec4Near(worldPt, Vector4(5.0f, -1.0f, 8.0f, 1.0f));
+
+    cf.offsetPosition(Vector3(1.0f, 2.0f, -3.0f));
+    ExpectVec3Near(cf.getPosition(), Vector3(6.0f, 0.0f, 5.0f));
+
+    // +90 deg around +Y maps +Z -> +X, +X -> -Z, +Y -> +Y
+    cf.setRotation(Quaternion::RotationAroundAxis(Vector3::PositiveY(), kHalfPi));
+    ExpectVec3Near(cf.forward(), Vector3::PositiveX());
+    ExpectVec3Near(cf.backward(), Vector3::NegativeX());
+    ExpectVec3Near(cf.right(), Vector3::NegativeZ());
+    ExpectVec3Near(cf.left(), Vector3::PositiveZ());
+    ExpectVec3Near(cf.up(), Vector3::PositiveY());
+    ExpectVec3Near(cf.down(), Vector3::NegativeY());
 }
 
 // --- Transform ---
@@ -195,13 +207,37 @@ TEST(TransformTest, DefaultsPropertiesBasisVectorsAndMatrix)
     ExpectVec3Near(t.down(), Vector3::NegativeY());
 
     // transformMatrix = T * R * S
-    const Matrix4 expected = Matrix4::T_Translate(t.getPosition()) *
-                             t.rotationMatrix() * t.scaleMatrix();
+    ExpectMat4Near(t.translationMatrix(), Matrix4::T_Translate(t.getPosition()));
+    const Matrix4 expected =
+        t.translationMatrix() * t.rotationMatrix() * t.scaleMatrix();
     ExpectMat4Near(t.transformMatrix(), expected);
 
     // offsetRotation accumulates on top of current rotation
     t.offsetRotation(Vector3::PositiveY(), kHalfPi);
     ExpectVec3Near(t.forward(), Vector3::NegativeZ());
+}
+
+TEST(TransformTest, CFrameComposition)
+{
+    const Vector3 pos(3.0f, -4.0f, 5.0f);
+    const Quaternion rot =
+        Quaternion::RotationAroundAxis(Vector3::PositiveZ(), kHalfPi);
+    const CFrame cf(pos, rot);
+    const Vector3 scale(2.0f, 3.0f, 4.0f);
+
+    const Transform fromCFrame(cf, scale);
+    ExpectVec3Near(fromCFrame.getPosition(), pos);
+    ExpectQuatNear(fromCFrame.getRotation(), rot);
+    ExpectVec3Near(fromCFrame.getScale(), scale);
+    ExpectMat4Near(fromCFrame.getCFrame().generateLocalMatrix(),
+                   cf.generateLocalMatrix());
+    ExpectMat4Near(fromCFrame.transformMatrix(),
+                   cf.generateLocalMatrix() * Matrix4::T_Scale(2.0f, 3.0f, 4.0f));
+
+    Transform t;
+    t.setCFrame(cf);
+    t.setScale(scale);
+    ExpectMat4Near(t.transformMatrix(), fromCFrame.transformMatrix());
 }
 
 TEST(TransformTest, SetViewDirectionAndLookAt)

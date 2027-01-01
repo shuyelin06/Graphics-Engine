@@ -1,5 +1,6 @@
 #pragma once
 
+#include "CFrame.h"
 #include "Matrix4.h"
 #include "Quaternion.h"
 #include "Vector3.h"
@@ -10,17 +11,22 @@ namespace Math
 {
 // Class Transform:
 // Contains the data and methods regarding
-// an object's transform
+// an object's transform (CFrame + non-uniform scale)
 class Transform
 {
   private:
-    Vector3 position_local; // X,Y,Z Local Position
-    Quaternion rotation;    // Quaternion Rotation
-    Vector3 scale;          // ScaleX, ScaleY, ScaleZ
+    CFrame cframe; // Position + Rotation
+    Vector3 scale; // ScaleX, ScaleY, ScaleZ
 
   public:
-    // Constructor
+    // Constructors
     Transform();
+    explicit Transform(const CFrame& cframe,
+                       const Vector3& scale = Vector3(1, 1, 1));
+
+    // Coordinate frame (position + rotation)
+    const CFrame& getCFrame() const;
+    void setCFrame(const CFrame& newCFrame);
 
     // Get and set the transform properties
     const Vector3& getPosition() const;

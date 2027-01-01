@@ -15,14 +15,13 @@ latent bugs spotted during audits, and upcoming learning-lab work.
   - Cache per-`(slice, mip)` SRVs (released in `~D3D11Texture`) and add ImGui slice/mip controls.
   - Add a lightweight ImGui debug-view texture registry so passes (depth buffer, shadow atlas, future HZB mips) can register inspectable textures cleanly.
 - [x] **B.3: `CommonTests` Math Unit Tests (`CommonTests/math/`)**
-  - Follow-up: add `Frustum` unit tests (currently under `Engine/src/rendering/core/Frustum.*`) and add tests for `CubicInterp` / `Transform::translationMatrix()` once fixed below.
+  - Follow-up: add `Frustum` unit tests (currently under `Engine/src/rendering/core/Frustum.*`) and add tests for `CubicInterp` once fixed below.
 
 ---
 
 ## 2. Known Bugs & Legacy Cleanup Backlog
 
 ### `Math/` (spotted during B.3 test authoring)
-- [ ] **`Transform::translationMatrix()` unimplemented:** declared in `Math/include/math/Transform.h` (`L58`) with no definition in `Math/src/math/Transform.cpp`.
 - [ ] **Broken `CubicInterp` formula:** `Math/src/math/Compute.cpp` (`L54-L59`) computes `(b - a + 1.5f) * t^3 - 1.5f * t^2 + a`, which does not have zero slope at `t = 1` (standard Hermite smoothstep is `a + (b - a) * (3t^2 - 2t^3)`).
 - [ ] **`PerlinNoise` implementation quirks (`Math/src/math/PerlinNoise.cpp`):**
   - `grad2D` case `0x7` (`L50-L53`) returns `(-x - y) / sqrt2` instead of `(x - y) / sqrt2`.
@@ -80,9 +79,18 @@ executes rendering (kept read-only on scene state so it can go wide later).
 Remove slices below as they complete.
 
 - [ ] **Slice 2 — `Scene` Frontend, ImGui Editor & Portable Scene Files:**
-  - Implement lightweight `Scene` entity storing descriptors, dirty bits, and subsystem handles, with a flush step wired into `VisualSystem::renderPrepare()`.
-  - Add ImGui scene inspector/editor mutating `Scene` + dirty bits.
-  - Add portable scene import/export and wire `--scene` in `CommandLine` / `Main.cpp` (already supported by `scripts/run.ps1` and the launcher).
+  - *Design contract:* `Scene` lives outside `Engine/src/rendering/` (under `Engine/src/scene/`, in `namespace Engine`, zero dependency on `Engine::Graphics`), owned by `Main.cpp`. `VisualSystem::renderPrepare(const Scene&)` is read-only on `Scene` and syncs into a private renderer-side mirror map (`Engine/src/rendering/SceneSync.{h,cpp}`) holding `{ DrawBlockHandle, shared_ptr<Geometry>, shared_ptr<Material> }`. `Main.cpp` calls `scene.clearDirtyState()` right after `renderPrepare(scene)` to clear dirty bits and erase `Removed` tombstones.
+  - [x] **Step 1 — `Math::Transform` refactor:** compose `CFrame` + `Vector3 scale`, add `getCFrame()`/`setCFrame(...)`, implement `translationMatrix()`, update `CommonTests`.
+  - [ ] **Step 2 — Lightweight `Scene` class (`Engine/src/scene/Scene.{h,cpp}`):**
+    - Strongly-typed `MeshEntityHandle` and `CameraEntityHandle` backed by `SlotMap`.
+    - `MeshEntity`: `name`, `MeshDesc { path }`, `MaterialDesc { colormap }`, `Math::Transform`, `MeshEntityDirtyFlags` (`None`, `Added`, `Removed`, `MeshDirty`, `MaterialDirty`, `TransformDirty`). Mutators set dirty bits; `removeMesh` marks `Removed` and immediately hides the entity from public queries/iteration until `clearDirtyState()` erases it.
+    - `CameraEntity`: `name`, `Math::CFrame`, `fov`, `zNear`, `zFar`; multiple cameras per scene with one `activeCamera` handle (explicit `setActiveCamera`) and a scene-level `cameraDirty` flag (set when active selection changes, active camera is modified, or active camera is removed).
+  - [ ] **Step 3 — Renderer-side `SceneSync` & `Main.cpp` cutover:**
+    - Internal `Engine/src/rendering/SceneSync.{h,cpp}` owned by `VisualSystem`, mirroring `MeshEntityHandle -> { DrawBlockHandle, shared_ptr<Geometry>, shared_ptr<Material> }`.
+    - Handles `Removed`, `Added`/`MeshDirty`/`MaterialDirty` (reloading only dirty resources; no `DrawBlock` if either resource is missing/empty), `TransformDirty` (`updateInstanceData`), and `cameraDirty` (resetting `main_camera` to default `CameraDesc{}` if no active camera).
+    - Wire into `VisualSystem::renderPrepare(const Scene&)`, move `Main.cpp` onto `Scene` + `scene.clearDirtyState()`, and remove direct `ResourceManager`/`MaterialManager`/`RenderManager` calls from `Main.cpp`.
+  - [ ] **Step 4 — ImGui Scene Inspector / Editor** mutating `Scene` via mutators (design round after Step 3).
+  - [ ] **Step 5 — Portable Scene File Import/Export & `--scene` CLI/Launcher wiring** (design round after Step 4).
 - [ ] **Slice 3 — Subsystem Readiness & Future Frontends:**
   - `LightManager` + `ShadowLight`: once lighting/shadows are re-enabled, separate sun cascades from `SlotMap<ShadowLight>`, keep `ShadowMapQuality` internal, add strongly-typed `LightHandle`, `LightDesc` (`CFrame`, `Color`, `brightness`, `range`) + `LightDirtyFlags`, `SunDesc` (`direction`) + `SunDirtyFlags`, and remove the hardcoded per-frame `updateSunDirection` in `VisualSystem::renderPrepare()`.
   - `Terrain2DManager`: expose singleton `TerrainDesc` + dirty bits (including `enabled`) on `VisualSystem`, and move quadtree / draw-block mutations out of `renderPerform()` into `renderPrepare()`.
