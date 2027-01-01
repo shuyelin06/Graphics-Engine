@@ -17,8 +17,7 @@ enum class DMEventType
 {
     kCreated = 0,
     kDestroyed = 1,
-    kSelected = 2,
-    kPropertyUpdated = 3,
+    kPropertyUpdated = 2,
 };
 
 using DMObjectHandle = uint32_t;

@@ -1,15 +1,12 @@
 #include "BVH.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <math.h>
-
-#if defined(DEBUG_BVH)
-#include "rendering/VisualDebug.h"
-#endif
 
 namespace Engine
 {
-namespace Datamodel
+namespace Math
 {
 bool BVHNode::isLeaf() const
 {
@@ -382,7 +379,7 @@ int BVH::raycastHelper(BVHRay& ray, UINT node_index) const
 // Intersects a ray with a triangle. Returns true
 // if the ray intersects the triangle, and updates the ray's
 // "t" parameter (storing the distance)
-// Implements the Möller–Trumbore Ray-Triangle Intersection Algorithm
+// Implements the MÃ¶llerâ€“Trumbore Ray-Triangle Intersection Algorithm
 bool BVH::IntersectRayWithTriangle(BVHRay& ray, const BVHTriangle& triangle)
 {
     constexpr float EPSILON = 0.0001f;
@@ -459,83 +456,6 @@ bool BVH::IntersectRayWithAABB(const BVHRay& ray, const AABB& aabb)
     return tmax >= tmin && tmin < ray.t && tmax > 0;
 }
 
-#if defined(DEBUG_BVH)
-void BVH::debugDrawBVH() const
-{
-    const Color intersect_color = Color::Green();
-
-    const Color triangle_color = Color::Blue();
-    for (const BVHTriangle& tri : triangle_pool)
-    {
-        const Color color = tri.intersected ? intersect_color : triangle_color;
-
-        Graphics::VisualDebug::DrawLine(tri.triangle.vertex(0),
-                                        tri.triangle.vertex(1), color);
-        Graphics::VisualDebug::DrawLine(tri.triangle.vertex(1),
-                                        tri.triangle.vertex(2), color);
-        Graphics::VisualDebug::DrawLine(tri.triangle.vertex(2),
-                                        tri.triangle.vertex(0), color);
-
-        Graphics::VisualDebug::DrawLine(
-            tri.center, tri.center + tri.triangle.normal() * 2.5f,
-            Color::White());
-    }
-
-    const Color node_color = Color::White();
-    Vector3 corners[8];
-    for (const BVHNode& node : node_pool)
-    {
-        if (!node.isLeaf())
-            continue;
-
-        const Color color = node.intersected ? intersect_color : node_color;
-        node.bounds.fillArrWithPoints(corners);
-
-        const Vector3& minimum = node.bounds.getMin();
-        const Vector3& maximum = node.bounds.getMax();
-
-        Graphics::VisualDebug::DrawLine(
-            Vector3(minimum.x, minimum.y, minimum.z),
-            Vector3(maximum.x, minimum.y, minimum.z), color);
-        Graphics::VisualDebug::DrawLine(
-            Vector3(maximum.x, minimum.y, minimum.z),
-            Vector3(maximum.x, maximum.y, minimum.z), color);
-        Graphics::VisualDebug::DrawLine(
-            Vector3(maximum.x, maximum.y, minimum.z),
-            Vector3(minimum.x, maximum.y, minimum.z), color);
-        Graphics::VisualDebug::DrawLine(
-            Vector3(minimum.x, maximum.y, minimum.z),
-            Vector3(minimum.x, minimum.y, minimum.z), color);
-
-        Graphics::VisualDebug::DrawLine(
-            Vector3(minimum.x, minimum.y, maximum.z),
-            Vector3(maximum.x, minimum.y, maximum.z), color);
-        Graphics::VisualDebug::DrawLine(
-            Vector3(maximum.x, minimum.y, maximum.z),
-            Vector3(maximum.x, maximum.y, maximum.z), color);
-        Graphics::VisualDebug::DrawLine(
-            Vector3(maximum.x, maximum.y, maximum.z),
-            Vector3(minimum.x, maximum.y, maximum.z), color);
-        Graphics::VisualDebug::DrawLine(
-            Vector3(minimum.x, maximum.y, maximum.z),
-            Vector3(minimum.x, minimum.y, maximum.z), color);
-
-        Graphics::VisualDebug::DrawLine(
-            Vector3(minimum.x, minimum.y, minimum.z),
-            Vector3(minimum.x, minimum.y, maximum.z), color);
-        Graphics::VisualDebug::DrawLine(
-            Vector3(minimum.x, maximum.y, minimum.z),
-            Vector3(minimum.x, maximum.y, maximum.z), color);
-        Graphics::VisualDebug::DrawLine(
-            Vector3(maximum.x, minimum.y, minimum.z),
-            Vector3(maximum.x, minimum.y, maximum.z), color);
-        Graphics::VisualDebug::DrawLine(
-            Vector3(maximum.x, maximum.y, minimum.z),
-            Vector3(maximum.x, maximum.y, maximum.z), color);
-    }
-}
-#endif
-
 // --- Transformed BVH ---
 TransformedBVH::TransformedBVH(BVH* _bvh, const Matrix4& m_transform)
 {
@@ -573,5 +493,5 @@ BVHRayCast TransformedBVH::raycast(const Vector3& origin,
     return raycast;
 }
 
-} // namespace Datamodel
+} // namespace Math
 } // namespace Engine

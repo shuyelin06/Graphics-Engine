@@ -1,10 +1,11 @@
 #include "TLAS.h"
 
 #include <assert.h>
+#include <cfloat>
 
 namespace Engine
 {
-namespace Datamodel
+namespace Math
 {
 TLASNode::TLASNode()
 {
@@ -211,5 +212,5 @@ void TLAS::raycastHelper(BVHRay* ray, BVHRayCast* output, UINT node_index) const
         raycastHelper(ray, output, node.right);
     }
 }
-} // namespace Datamodel
+} // namespace Math
 } // namespace Engine

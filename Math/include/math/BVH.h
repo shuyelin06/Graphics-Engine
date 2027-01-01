@@ -1,27 +1,21 @@
 #pragma once
-#pragma once
-
-// #define DEBUG_BVH
 
 // On raycast, flags what nodes and triangles
-// the ray has intersected and displays them in green.
-// Only displays this for the last raycasta before
-// debugDraw() is called.
+// the ray has intersected.
 #define DEBUG_BVH_INTERSECTION
 
 #include <vector>
 
-#include "math/AABB.h"
-#include "math/Matrix4.h"
-#include "math/Triangle.h"
-#include "math/Vector3.h"
+#include "AABB.h"
+#include "Matrix4.h"
+#include "Triangle.h"
+#include "Vector3.h"
 
 #define BVH_NO_INTERSECTION -1
 
 namespace Engine
 {
-using namespace Math;
-namespace Datamodel
+namespace Math
 {
 typedef unsigned int UINT;
 
@@ -117,10 +111,6 @@ class BVH
     const BVHNode& getBVHRoot();
     int size() const;
 
-#if defined(DEBUG_BVH)
-    void debugDrawBVH() const;
-#endif
-
   private:
     // Node creation / updating
     UINT allocateNode();
@@ -162,5 +152,5 @@ class TransformedBVH
     BVHRayCast raycast(const Vector3& origin, const Vector3& direction) const;
 };
 
-} // namespace Datamodel
+} // namespace Math
 } // namespace Engine

@@ -18,6 +18,9 @@
     <ClInclude Include="include\math\AABB.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\math\BVH.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="include\math\CFrame.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -49,6 +52,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\math\QuickHull.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\math\TLAS.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\math\Transform.h">
@@ -101,6 +107,9 @@
     <ClCompile Include="src\math\AABB.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\math\BVH.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\math\CFrame.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -132,6 +141,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\math\QuickHull.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\math\TLAS.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\math\Transform.cpp">

@@ -2,7 +2,6 @@
 
 #include "../core/DMCore.h"
 
-#include "../Bindable.h"
 #include "../Object.h"
 
 namespace Engine

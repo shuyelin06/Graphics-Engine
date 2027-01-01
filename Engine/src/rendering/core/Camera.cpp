@@ -4,7 +4,6 @@
 #include <float.h>
 #include <math.h>
 
-#include "datamodel/Object.h"
 #include "math/Compute.h"
 
 #define ASPECT_RATIO (1920.f / 1080.f)

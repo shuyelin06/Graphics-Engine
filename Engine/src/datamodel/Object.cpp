@@ -6,7 +6,6 @@
 #include <assert.h>
 
 #include "DMBinding.h"
-#include "physics/PhysicsObject.h"
 
 namespace Engine
 {

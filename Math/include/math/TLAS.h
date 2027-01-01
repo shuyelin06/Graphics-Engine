@@ -1,11 +1,11 @@
 #pragma once
 
 #include "BVH.h"
-#include "math/Matrix4.h"
+#include "Matrix4.h"
 
 namespace Engine
 {
-namespace Datamodel
+namespace Math
 {
 struct TLASNode
 {
@@ -53,5 +53,5 @@ class TLAS
     void raycastHelper(BVHRay* ray, BVHRayCast* output, UINT node_index) const;
 };
 
-} // namespace Datamodel
+} // namespace Math
 } // namespace Engine

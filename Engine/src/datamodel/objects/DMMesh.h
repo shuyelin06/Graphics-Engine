@@ -2,7 +2,6 @@
 
 #include <string>
 
-#include "../Bindable.h"
 #include "../Object.h"
 
 #include "core/DataFilePath.h"

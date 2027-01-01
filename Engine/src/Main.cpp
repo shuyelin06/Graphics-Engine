@@ -34,8 +34,8 @@
 #include "core/CommandLine.h"
 #include "core/ThreadPool.h"
 #include "datamodel/SceneGraph.h"
+#include "input/FlyCameraController.h"
 #include "input/InputSystem.h"
-#include "physics/PhysicsSystem.h"
 #include "rendering/VisualSystem.h"
 #include "rendering/scene/SceneListener.h"
 
@@ -57,7 +57,6 @@
 
 using namespace std::chrono;
 using namespace Engine;
-using namespace Engine::Physics;
 using namespace Engine::Datamodel;
 using namespace Engine::Input;
 using namespace Engine::Graphics;
@@ -128,7 +127,6 @@ int WINAPI wWinMain(HINSTANCE hInstance,
     InputSystem input_system = InputSystem(hwnd);
     input_system_handle = &input_system;
     VisualSystem visual_system = VisualSystem(hwnd);
-    PhysicsSystem physics_system = PhysicsSystem();
 
     // --- Create my Scene ---
     Datamodel::RegisterDatamodelListener(visual_system.getSceneListener());
@@ -138,18 +136,14 @@ int WINAPI wWinMain(HINSTANCE hInstance,
     root->setName("Root");
     scene_graph.addObject(root);
 
-    Terrain* terrain = new Terrain();
-    scene_graph.addObject(terrain);
-
     // Bind a Camera
-    Object* camera = new DMPhysics();
+    Object* camera = new Object("Unknown");
+    camera->setName("CameraRig");
     camera->getTransform().offsetPosition(Vector3(0, 75, 0));
     camera->addChild(new DMCamera());
-
     root->addChild(camera);
 
-    // Bind Terrain
-    // physics_system.bindTerrain(scene_graph.getTerrain());
+    FlyCameraController fly_camera;
 
     // Extra
     auto createMesh = [&root](const Vector3& position, float scale) {
@@ -167,23 +161,7 @@ int WINAPI wWinMain(HINSTANCE hInstance,
 
     DMLight* light = new DMLight();
     root->addChild(light);
-    // scene_graph.bindComponent(*light, "Light");
-    // light.getTransform().offsetPosition(Vector3(5.f,0,0));
     light->getTransform().offsetRotation(Vector3(0, 1, 0), 3.f);
-
-    /*
-    ShadowLightComponent* comp = visual_system.bindLightComponent(&light);
-    light.getTransform().offsetPosition(25.f, 0.f, 25.f);*/
-
-    // camera_obj.getTransform().offsetPosition(0.0f, 125.f, 0.0f);
-
-    // Create Object Hierarchy
-
-    /*
-    Object& man = parent.createChild();
-    visual_system.bindAssetComponent(&man, "Man");
-    man.getTransform().setScale(Vector3(20.f, 5.f, 5.f));*/
-    // physics_system.bindPhysicsObject(&parent_object);
 
     // --- TESTING ENVIRONMENT
 
@@ -245,6 +223,7 @@ int WINAPI wWinMain(HINSTANCE hInstance,
 
         // Dispatch Input Data
         input_system.update();
+        fly_camera.update(camera->getTransform(), 1.f / FRAMES_PER_SECOND);
 
         visual_system.renderPrepare();
         visual_system.renderPerform();
@@ -256,11 +235,6 @@ int WINAPI wWinMain(HINSTANCE hInstance,
             capture_ok =
                 visual_system.captureMainTargetToPNG(cmd_args.capture_path);
         }
-
-        // Update Physics System
-        physics_system.pullDatamodelData();
-        physics_system.update();
-        physics_system.pushDatamodelData();
 
         // Update Datamodel
         scene_graph.updateAndCleanObjects();

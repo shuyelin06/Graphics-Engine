@@ -3,7 +3,6 @@
 #include <vector>
 
 #include "Object.h"
-#include "terrain/Terrain.h"
 
 namespace Engine
 {
