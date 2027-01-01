@@ -28,6 +28,13 @@ feature end-to-end, respect this boundary:
   and can be tested on its own. Then stop so the user can review the diff,
   request tweaks, and stage/commit it before moving to the next step. Always
   pause and ask when a non-arbitrary design decision comes up.
+- **`REVIEW` comment review loop:** during review, the user may leave unstaged
+  `REVIEW` comments directly in the code near the changes. When asked to start
+  a review loop, find all `REVIEW` comments (including in untracked files),
+  number them `R1`, `R2`, `R3`, ..., and for each one answer the question or
+  assess whether the suggestion is worth applying — without editing the code
+  yet. Wait for the user to choose which `R#` items to accept; when applying
+  accepted items, remove the `REVIEW` comments and leave the changes unstaged.
 
 ## Build and test
 

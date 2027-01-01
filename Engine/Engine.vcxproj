@@ -238,6 +238,9 @@
     <ClCompile Include="src\rendering\core\TextureAtlas.cpp" />
     <ClCompile Include="src\rendering\VisualDebug.cpp" />
     <ClCompile Include="src\rendering\VisualSystem.cpp" />
+    <ClCompile Include="src\scene\CameraEntity.cpp" />
+    <ClCompile Include="src\scene\MeshEntity.cpp" />
+    <ClCompile Include="src\scene\Scene.cpp" />
     <ClCompile Include="src\core\DataFilePath.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -309,6 +312,9 @@
     <ClInclude Include="src\rendering\core\d3d11\Direct3D11.h" />
     <ClInclude Include="src\rendering\VisualDebug.h" />
     <ClInclude Include="src\rendering\VisualSystem.h" />
+    <ClInclude Include="src\scene\CameraEntity.h" />
+    <ClInclude Include="src\scene\MeshEntity.h" />
+    <ClInclude Include="src\scene\Scene.h" />
     <ClInclude Include="src\core\DataFilePath.h" />
   </ItemGroup>
   <ItemGroup>

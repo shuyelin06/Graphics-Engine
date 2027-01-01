@@ -2,6 +2,7 @@
 
 #include <cassert>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "DynamicBitset.h"
@@ -54,6 +55,13 @@ template <typename Element> class SlotMap
         return freeHandle;
     }
 
+    template <typename... Args> SlotMapHandle emplace(Args&&... args)
+    {
+        const SlotMapHandle handle = allocate();
+        data[handle] = Element(std::forward<Args>(args)...);
+        return handle;
+    }
+
     void destroy(SlotMapHandle handle)
     {
         assert(allocatedBitset.test(handle));
@@ -64,7 +72,7 @@ template <typename Element> class SlotMap
 
     bool contains(SlotMapHandle handle) const
     {
-        return allocatedBitset.test(handle);
+        return handle < data.size() && allocatedBitset.test(handle);
     }
 
     Element& get(SlotMapHandle handle) { return data[handle]; }
