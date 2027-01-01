@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cassert>
 #include <cstdint>
 #include <vector>
 
@@ -55,6 +56,8 @@ template <typename Element> class SlotMap
 
     void destroy(SlotMapHandle handle)
     {
+        assert(allocatedBitset.test(handle));
+        data[handle] = Element{};
         freeList.push_back(handle);
         allocatedBitset.set(handle, false);
     }
@@ -68,7 +71,9 @@ template <typename Element> class SlotMap
     const Element& get(SlotMapHandle handle) const { return data[handle]; }
 
     const Element* getData() const { return data.data(); }
-    const size_t getSize() const { return data.size(); }
+    size_t getSize() const { return data.size() - freeList.size(); }
+    size_t getCapacity() const { return data.size(); }
+    bool empty() const { return getSize() == 0; }
 
     template <bool IsConst> class IteratorImpl
     {
@@ -136,6 +141,15 @@ template <typename Element> class SlotMap
 
     using Iterator = IteratorImpl<false>;
     using ConstIterator = IteratorImpl<true>;
+
+    Iterator erase(Iterator iter)
+    {
+        assert(iter != end());
+        const SlotMapHandle h = iter.handle();
+        ++iter;
+        destroy(h);
+        return iter;
+    }
 
     Iterator begin() { return Iterator(this, 0); }
     Iterator end() { return Iterator(this, data.size()); }

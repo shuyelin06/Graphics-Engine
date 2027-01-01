@@ -44,6 +44,28 @@ struct DrawBlockImpl
     }
 };
 
+// Internal hot-path slot index into the ready-only drawBlocks SlotMap.
+// Distinct from the external DrawBlockHandle, which indexes handleTable.
+using ActiveDrawBlockSlot = SlotMapHandle;
+
+struct HandleEntry
+{
+    bool isPending = false;
+    SlotMapHandle slot = 0;
+};
+
+struct PendingDrawBlock
+{
+    DrawBlockHandle handle;
+    DrawBlockImpl block;
+};
+
+static bool isDrawBlockReady(const DrawBlockImpl& block)
+{
+    return block.mesh && block.mesh->ready && block.material &&
+           block.material->ready();
+}
+
 struct GlobalPixelShaderData
 {
     Vector3 viewPosition = Vector3();
@@ -58,13 +80,18 @@ struct GlobalPixelShaderData
     Vector4 resolutionInfo = Vector4();
 };
 
+// TODO: Octree + Culling
 class RenderManagerImpl
 {
   private:
     VisualSystem* visualSystem;
 
-    // TODO: Octree + Culling
-    SlotMap<DrawBlockImpl> drawBlocks;
+    // External draw block handle -> internal handle to either pending draw block, or active draw block slot
+    SlotMap<HandleEntry> handleTable;
+    // Draw blocks whose mesh or material is still loading
+    SlotMap<PendingDrawBlock> pendingDrawBlocks;
+    // Ready-only draw blocks iterated on the hot path (buildVisibleSet)
+    SlotMap<DrawBlockImpl> activeDrawBlocks;
 
     // Instance Data
     PoolAllocator<InstanceData,
@@ -82,9 +109,11 @@ class RenderManagerImpl
     ~RenderManagerImpl();
 
     // TODO: This should be thread safe.
-    DrawBlockKey addDrawBlock(const DrawBlock& block);
-    void updateInstanceData(const DrawBlockKey key, InstanceData instanceData);
-    void removeDrawBlock(const DrawBlockKey);
+    DrawBlockHandle addDrawBlock(const DrawBlock& block);
+    void updateInstanceData(DrawBlockHandle handle, InstanceData instanceData);
+    void removeDrawBlock(DrawBlockHandle handle);
+
+    void prepare();
 
     void setMainView(const RenderView& view);
     void setShadowViews(const RenderView* viewArr, uint32_t count);
@@ -94,10 +123,12 @@ class RenderManagerImpl
     void doImGui();
 
   private:
+    DrawBlockImpl& getDrawBlock(DrawBlockHandle handle);
+
     void buildVisibleSet(const RenderView& view,
-                         std::vector<DrawBlockKey>& visibleBlocks);
+                         std::vector<ActiveDrawBlockSlot>& visibleBlocks);
     void buildRenderPass(RenderPass pass,
-                         const std::vector<DrawBlockKey>& visibleBlocks,
+                         const std::vector<ActiveDrawBlockSlot>& visibleBlocks,
                          std::vector<DrawCall>& drawCalls);
     void renderDrawCalls(DeviceContext* context,
                          const std::vector<DrawCall>& drawCalls);
@@ -106,21 +137,23 @@ class RenderManagerImpl
 RenderManager::RenderManager() = default;
 RenderManager::~RenderManager() = default;
 
-DrawBlockKey RenderManager::addDrawBlock(const DrawBlock& block)
+DrawBlockHandle RenderManager::addDrawBlock(const DrawBlock& block)
 {
     return mImpl->addDrawBlock(block);
 }
 
-void RenderManager::updateInstanceData(const DrawBlockKey key,
+void RenderManager::updateInstanceData(DrawBlockHandle handle,
                                        InstanceData instanceData)
 {
-    return mImpl->updateInstanceData(key, instanceData);
+    mImpl->updateInstanceData(handle, instanceData);
 }
 
-void RenderManager::removeDrawBlock(const DrawBlockKey key)
+void RenderManager::removeDrawBlock(DrawBlockHandle handle)
 {
-    mImpl->removeDrawBlock(key);
+    mImpl->removeDrawBlock(handle);
 }
+
+void RenderManager::prepare() { mImpl->prepare(); }
 
 void RenderManager::setMainView(const RenderView& view)
 {
@@ -148,22 +181,50 @@ RenderManagerImpl::RenderManagerImpl(VisualSystem* _visualSystem)
 }
 RenderManagerImpl::~RenderManagerImpl() = default;
 
-DrawBlockKey RenderManagerImpl::addDrawBlock(const DrawBlock& block)
+DrawBlockImpl& RenderManagerImpl::getDrawBlock(DrawBlockHandle handle)
 {
-    const DrawBlockKey key = drawBlocks.allocate();
-    drawBlocks.get(key) = DrawBlockImpl(block);
-    return key;
+    assert(handle.isValid());
+    assert(handleTable.contains(handle.id));
+    const HandleEntry& entry = handleTable.get(handle.id);
+    return entry.isPending ? pendingDrawBlocks.get(entry.slot).block
+                           : activeDrawBlocks.get(entry.slot);
 }
 
-void RenderManagerImpl::updateInstanceData(const DrawBlockKey key,
+DrawBlockHandle RenderManagerImpl::addDrawBlock(const DrawBlock& block)
+{
+    DrawBlockHandle handle;
+    handle.id = handleTable.allocate();
+
+    DrawBlockImpl impl(block);
+    HandleEntry& entry = handleTable.get(handle.id);
+
+    if (isDrawBlockReady(impl))
+    {
+        entry.isPending = false;
+        entry.slot = activeDrawBlocks.allocate();
+        activeDrawBlocks.get(entry.slot) = std::move(impl);
+    }
+    else
+    {
+        entry.isPending = true;
+        entry.slot = pendingDrawBlocks.allocate();
+        PendingDrawBlock& pending = pendingDrawBlocks.get(entry.slot);
+        pending.handle = handle;
+        pending.block = std::move(impl);
+    }
+
+    return handle;
+}
+
+void RenderManagerImpl::updateInstanceData(DrawBlockHandle handle,
                                            InstanceData instanceData)
 {
-    assert(drawBlocks.contains(key));
-    auto& drawBlock = drawBlocks.get(key);
+    DrawBlockImpl& drawBlock = getDrawBlock(handle);
 
     if (drawBlock.instanceData)
     {
         instanceDataPool.free(drawBlock.instanceData);
+        drawBlock.instanceData = nullptr;
     }
 
     static const InstanceData kIdentityInstanceData = InstanceData();
@@ -175,23 +236,65 @@ void RenderManagerImpl::updateInstanceData(const DrawBlockKey key,
         drawBlock.instanceData = instanceDataPool.allocate();
         *drawBlock.instanceData = instanceData;
     }
-    else
-    {
-        drawBlock.instanceData == nullptr;
-    }
 }
 
-void RenderManagerImpl::removeDrawBlock(const DrawBlockKey key)
+void RenderManagerImpl::removeDrawBlock(DrawBlockHandle handle)
 {
-    assert(drawBlocks.contains(key));
+    assert(handle.isValid());
+    assert(handleTable.contains(handle.id));
 
-    auto& drawBlock = drawBlocks.get(key);
-    if (drawBlock.instanceData)
+    const HandleEntry entry = handleTable.get(handle.id);
+    if (entry.isPending)
     {
-        instanceDataPool.free(drawBlock.instanceData);
+        PendingDrawBlock& pending = pendingDrawBlocks.get(entry.slot);
+        if (pending.block.instanceData)
+        {
+            instanceDataPool.free(pending.block.instanceData);
+        }
+        pendingDrawBlocks.destroy(entry.slot);
+    }
+    else
+    {
+        DrawBlockImpl& drawBlock = activeDrawBlocks.get(entry.slot);
+        if (drawBlock.instanceData)
+        {
+            instanceDataPool.free(drawBlock.instanceData);
+        }
+        activeDrawBlocks.destroy(entry.slot);
     }
 
-    drawBlocks.destroy(key);
+    handleTable.destroy(handle.id);
+}
+
+// Promotes any pending draw blocks whose resources are now ready into the
+// active ready-only set.
+void RenderManagerImpl::prepare()
+{
+    if (pendingDrawBlocks.empty())
+        return;
+
+    PROFILE_SCOPE("RenderManager::prepare");
+
+    for (auto iter = pendingDrawBlocks.begin();
+         iter != pendingDrawBlocks.end();)
+    {
+        PendingDrawBlock& pending = *iter;
+        if (isDrawBlockReady(pending.block))
+        {
+            const ActiveDrawBlockSlot activeSlot = activeDrawBlocks.allocate();
+            activeDrawBlocks.get(activeSlot) = std::move(pending.block);
+
+            HandleEntry& entry = handleTable.get(pending.handle.id);
+            entry.isPending = false;
+            entry.slot = activeSlot;
+
+            iter = pendingDrawBlocks.erase(iter);
+        }
+        else
+        {
+            ++iter;
+        }
+    }
 }
 
 void RenderManagerImpl::setMainView(const RenderView& view) { mainView = view; }
@@ -286,7 +389,7 @@ void RenderManagerImpl::perform(DeviceContext* context)
     // 1) Visible Set Building: Iterate draw block set and cull those that are not visible.
     // 2) Render Pass Building: Generate draw calls from visible blocks according to the render pass needed
     // 3) Render: Execute draw calls, batching where possible
-    std::vector<DrawBlockKey> visibleBlocksMain;
+    std::vector<ActiveDrawBlockSlot> visibleBlocksMain;
     buildVisibleSet(mainView, visibleBlocksMain);
 
     {
@@ -311,7 +414,7 @@ void RenderManagerImpl::perform(DeviceContext* context)
 }
 
 void RenderManagerImpl::buildVisibleSet(
-    const RenderView& view, std::vector<DrawBlockKey>& visibleBlocks)
+    const RenderView& view, std::vector<ActiveDrawBlockSlot>& visibleBlocks)
 {
     PROFILE_SCOPE("RenderManager::buildVisibleSet");
 
@@ -320,10 +423,10 @@ void RenderManagerImpl::buildVisibleSet(
     const Frustum viewFrustum =
         Frustum(view.mLocalToFrustum * view.mWorldToLocal);
 
-    auto iter = drawBlocks.begin();
-    while (iter != drawBlocks.end())
+    auto iter = activeDrawBlocks.begin();
+    while (iter != activeDrawBlocks.end())
     {
-        const DrawBlockKey key = iter.handle();
+        const ActiveDrawBlockSlot slot = iter.handle();
         const DrawBlockImpl& drawBlock = *iter;
 
         bool isVisible = true;
@@ -337,7 +440,7 @@ void RenderManagerImpl::buildVisibleSet(
 
         if (isVisible)
         {
-            visibleBlocks.push_back(key);
+            visibleBlocks.push_back(slot);
         }
 
         ++iter;
@@ -346,16 +449,16 @@ void RenderManagerImpl::buildVisibleSet(
 
 void RenderManagerImpl::buildRenderPass(
     RenderPass pass,
-    const std::vector<DrawBlockKey>& visibleBlocks,
+    const std::vector<ActiveDrawBlockSlot>& visibleBlocks,
     std::vector<DrawCall>& drawCalls)
 {
     PROFILE_SCOPE("RenderManager::buildRenderPass");
 
     drawCalls.clear();
 
-    for (const DrawBlockKey& visibleBlockKey : visibleBlocks)
+    for (const ActiveDrawBlockSlot visibleSlot : visibleBlocks)
     {
-        const DrawBlockImpl& drawBlock = drawBlocks.get(visibleBlockKey);
+        const DrawBlockImpl& drawBlock = activeDrawBlocks.get(visibleSlot);
         const Technique* technique = drawBlock.material->getTechnique(pass);
 
         if (technique != nullptr)

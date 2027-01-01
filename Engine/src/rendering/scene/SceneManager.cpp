@@ -19,7 +19,7 @@ struct DefaultMeshBlock
     std::shared_ptr<Material> material = nullptr;
     InstanceData instanceData{};
 
-    DrawBlockKey blockKey = kInvalidDrawBlockKey;
+    DrawBlockHandle blockHandle{};
 };
 
 class SceneManagerImpl
@@ -144,12 +144,12 @@ void SceneManagerImpl::processDirtyMeshes()
                 if (mesh.mesh && mesh.material)
                 {
                     assert(mesh.mesh->ready && mesh.material->ready());
-                    assert(mesh.blockKey == kInvalidDrawBlockKey);
+                    assert(!mesh.blockHandle.isValid());
 
                     DrawBlock drawBlock;
                     drawBlock.initialize(mesh.mesh, mesh.material);
-                    mesh.blockKey = renderManager->addDrawBlock(drawBlock);
-                    renderManager->updateInstanceData(mesh.blockKey,
+                    mesh.blockHandle = renderManager->addDrawBlock(drawBlock);
+                    renderManager->updateInstanceData(mesh.blockHandle,
                                                       mesh.instanceData);
                 }
                 remove = true;
@@ -209,9 +209,9 @@ void SceneManagerImpl::processMeshPacket(const UpdatePacket& packet)
     case UpdatePacket::Operation::Destroy: {
         assert(meshes.contains(packet.handle));
         auto& mesh = meshes[packet.handle];
-        if (mesh.blockKey != kInvalidDrawBlockKey)
+        if (mesh.blockHandle.isValid())
         {
-            renderManager->removeDrawBlock(mesh.blockKey);
+            renderManager->removeDrawBlock(mesh.blockHandle);
         }
         meshes.erase(packet.handle);
     }
@@ -231,9 +231,9 @@ void SceneManagerImpl::processMeshPacket(const UpdatePacket& packet)
             mesh.instanceData.mLocalToWorld = std::get<Matrix4>(data.data);
             mesh.instanceData.mNormalTransform =
                 mesh.instanceData.mLocalToWorld.inverse().transpose();
-            if (mesh.blockKey != kInvalidDrawBlockKey)
+            if (mesh.blockHandle.isValid())
             {
-                renderManager->updateInstanceData(mesh.blockKey,
+                renderManager->updateInstanceData(mesh.blockHandle,
                                                   mesh.instanceData);
             }
         }
@@ -265,10 +265,10 @@ void SceneManagerImpl::processMeshPacket(const UpdatePacket& packet)
         if (isDirty)
         {
             dirtyMeshes.insert(packet.handle);
-            if (mesh.blockKey != kInvalidDrawBlockKey)
+            if (mesh.blockHandle.isValid())
             {
-                renderManager->removeDrawBlock(mesh.blockKey);
-                mesh.blockKey = kInvalidDrawBlockKey;
+                renderManager->removeDrawBlock(mesh.blockHandle);
+                mesh.blockHandle = DrawBlockHandle{};
             }
         }
     }

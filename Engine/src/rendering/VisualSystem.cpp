@@ -197,6 +197,9 @@ void VisualSystem::renderPrepare()
     // Serve Resource Requests
     resource_manager->updatePerform(context.get());
 
+    // Promote any newly-ready pending draw blocks into the active draw set
+    render_manager->prepare();
+
     Camera* camera = scene_manager->getMainCamera();
     std::shared_ptr<Texture> target = render_targets->colorMain;
     RenderView mainView;

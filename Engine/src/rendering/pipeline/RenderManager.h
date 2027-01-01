@@ -1,6 +1,6 @@
 #pragma once
-#pragma once
 
+#include <cstdint>
 #include <memory>
 
 #include "math/AABB.h"
@@ -49,15 +49,21 @@ struct RenderView
     std::shared_ptr<RenderTarget> depthStencil = nullptr;
 };
 
-// A DrawBlock is an abstract spatial entity that contains
-// "renderable" things.
+// A DrawBlock is an abstract spatial entity that contains "renderable" things.
 // Draw blocks can be instanced. If a draw block has the same mesh and material,
 // but different instance data, then the render manager will automatically batch
 // into one draw call.
 // We cull and filter passes on draw blocks. Draw blocks then can be used
 // to generate draw calls that the pipeline can read.
-using DrawBlockKey = uint32_t;
-inline constexpr DrawBlockKey kInvalidDrawBlockKey = 0xFFFF;
+// Callers into RenderManager interact with it using this strongly-typed external handle to a DrawBlock.
+struct DrawBlockHandle
+{
+    static constexpr uint32_t kInvalid = UINT32_MAX;
+    uint32_t id = kInvalid;
+
+    bool isValid() const { return id != kInvalid; }
+    bool operator==(const DrawBlockHandle&) const = default;
+};
 
 struct DrawBlock
 {
@@ -81,9 +87,11 @@ class RenderManager
     static std::unique_ptr<RenderManager> create(VisualSystem* engine);
     ~RenderManager();
 
-    DrawBlockKey addDrawBlock(const DrawBlock& block);
-    void updateInstanceData(const DrawBlockKey key, InstanceData instanceData);
-    void removeDrawBlock(const DrawBlockKey key);
+    DrawBlockHandle addDrawBlock(const DrawBlock& block);
+    void updateInstanceData(DrawBlockHandle handle, InstanceData instanceData);
+    void removeDrawBlock(DrawBlockHandle handle);
+
+    void prepare();
 
     void setMainView(const RenderView& view);
     void setShadowViews(const RenderView* viewArr, uint32_t count);

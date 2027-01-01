@@ -33,7 +33,7 @@ struct TerrainChunk
 struct QuadTreeNode
 {
     TerrainChunk data;
-    DrawBlockKey blockKey = kInvalidDrawBlockKey;
+    DrawBlockHandle blockHandle{};
     QuadTreeNode* children[4] = {nullptr};
 
     bool isLeaf() const { return children[0] == nullptr; }
@@ -377,14 +377,14 @@ void Terrain2DManagerImpl::selectReadyQuadTreeNodesHelper(QuadTreeNode* node)
         submitForDrawing = !childrenReady;
     }
 
-    DrawBlockKey& drawBlockKey = node->blockKey;
+    DrawBlockHandle& drawBlockHandle = node->blockHandle;
     if (submitForDrawing)
     {
-        if (drawBlockKey == kInvalidDrawBlockKey)
+        if (!drawBlockHandle.isValid())
         {
             DrawBlock drawBlock;
             drawBlock.initialize(mTerrainMesh, mTerrainMaterial);
-            drawBlockKey =
+            drawBlockHandle =
                 mVisualSystem->getRenderManager()->addDrawBlock(drawBlock);
         }
 
@@ -392,10 +392,10 @@ void Terrain2DManagerImpl::selectReadyQuadTreeNodesHelper(QuadTreeNode* node)
     }
     else
     {
-        if (drawBlockKey != kInvalidDrawBlockKey)
+        if (drawBlockHandle.isValid())
         {
-            mVisualSystem->getRenderManager()->removeDrawBlock(drawBlockKey);
-            drawBlockKey = kInvalidDrawBlockKey;
+            mVisualSystem->getRenderManager()->removeDrawBlock(drawBlockHandle);
+            drawBlockHandle = DrawBlockHandle{};
         }
 
         for (int i = 0; i < 4; i++)
@@ -450,10 +450,10 @@ void Terrain2DManagerImpl::destroyNode(QuadTreeNode* node)
         }
     }
 
-    if (node->blockKey != kInvalidDrawBlockKey)
+    if (node->blockHandle.isValid())
     {
-        mRenderManager->removeDrawBlock(node->blockKey);
-        node->blockKey = kInvalidDrawBlockKey;
+        mRenderManager->removeDrawBlock(node->blockHandle);
+        node->blockHandle = DrawBlockHandle{};
     }
     mQuadTreeAllocator.free(node);
 }
