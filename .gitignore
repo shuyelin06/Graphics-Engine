@@ -5,4 +5,5 @@ Engine/bin_shaders/
 *.log
 *.tmp
 *.vcxproj.user
+.launcher.user.json
 imgui.ini

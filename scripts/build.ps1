@@ -5,7 +5,8 @@
 .EXAMPLE
     .\scripts\build.ps1
     .\scripts\build.ps1 -Config Release -RunTests
-    .\scripts\build.ps1 -Project Tests -RunTests
+    .\scripts\build.ps1 -Project Tests -RunTests -TestFilter "Matrix*"
+    .\scripts\build.ps1 -NoBuild -RunTests -TestFilter "Vector*"
     .\scripts\build.ps1 -CheckShaders
     .\scripts\build.ps1 -CheckShaders -NoShaderCache
     .\scripts\build.ps1 -Target Rebuild
@@ -24,7 +25,11 @@ param(
     [ValidateSet('All', 'Engine', 'Math', 'Tests')]
     [string]$Project = 'All',
 
+    [switch]$NoBuild,
+
     [switch]$RunTests,
+
+    [string]$TestFilter = '',
 
     [switch]$CheckShaders,
 
@@ -77,47 +82,51 @@ function Find-MSBuild {
     throw 'MSBuild.exe not found. Install Visual Studio (Desktop development with C++) or add MSBuild to PATH.'
 }
 
-$msbuild = Find-MSBuild
+if (-not $NoBuild) {
+    $msbuild = Find-MSBuild
 
-$targetFile = switch ($Project) {
-    'All'    { Join-Path $RepoRoot 'Engine.sln' }
-    'Engine' { Join-Path $RepoRoot 'Engine\Engine.vcxproj' }
-    'Math'   { Join-Path $RepoRoot 'Math\Math.vcxproj' }
-    'Tests'  { Join-Path $RepoRoot 'CommonTests\CommonTests.vcxproj' }
-}
+    $targetFile = switch ($Project) {
+        'All'    { Join-Path $RepoRoot 'Engine.sln' }
+        'Engine' { Join-Path $RepoRoot 'Engine\Engine.vcxproj' }
+        'Math'   { Join-Path $RepoRoot 'Math\Math.vcxproj' }
+        'Tests'  { Join-Path $RepoRoot 'CommonTests\CommonTests.vcxproj' }
+    }
 
-# Note: In Engine.sln, the 32-bit solution platform is named 'x86' while project platforms use 'Win32'.
-$msbuildPlatform = if ($Project -eq 'All' -and $Platform -eq 'Win32') { 'x86' } else { $Platform }
+    # Note: In Engine.sln, the 32-bit solution platform is named 'x86' while project platforms use 'Win32'.
+    $msbuildPlatform = if ($Project -eq 'All' -and $Platform -eq 'Win32') { 'x86' } else { $Platform }
 
-# /m:1 /nr:false avoids PDB write collisions (C1041) across parallel CL batches without /FS
-# and avoids lingering MSBuild worker processes.
-# PreferredToolArchitecture=x64 ensures VCToolArchitecture=Native64Bit matches the 64-bit VS IDE
-# so IDE and CLI builds reuse the same intermediates without forcing full rebuilds.
-$argsList = @(
-    $targetFile,
-    "/t:$Target",
-    "/p:Configuration=$Config",
-    "/p:Platform=$msbuildPlatform",
-    '/p:PreferredToolArchitecture=x64',
-    '/m:1',
-    '/nr:false',
-    "/v:$Verbosity",
-    '/nologo'
-)
-if ($Project -ne 'All') {
-    $argsList += "/p:SolutionDir=$RepoRoot\"
-}
+    # /m:1 /nr:false avoids PDB write collisions (C1041) across parallel CL batches without /FS
+    # and avoids lingering MSBuild worker processes.
+    # PreferredToolArchitecture=x64 ensures VCToolArchitecture=Native64Bit matches the 64-bit VS IDE
+    # so IDE and CLI builds reuse the same intermediates without forcing full rebuilds.
+    $argsList = @(
+        $targetFile,
+        "/t:$Target",
+        "/p:Configuration=$Config",
+        "/p:Platform=$msbuildPlatform",
+        '/p:PreferredToolArchitecture=x64',
+        '/m:1',
+        '/nr:false',
+        "/v:$Verbosity",
+        '/nologo'
+    )
+    if ($Project -ne 'All') {
+        $argsList += "/p:SolutionDir=$RepoRoot\"
+    }
 
-Write-Host "Building $Project ($Config|$Platform) via $msbuild..." -ForegroundColor Cyan
-& $msbuild @argsList
-if ($LASTEXITCODE -ne 0) {
-    exit $LASTEXITCODE
+    Write-Host "Building $Project ($Config|$Platform) via $msbuild..." -ForegroundColor Cyan
+    & $msbuild @argsList
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
+} elseif (-not $RunTests -and -not $CheckShaders) {
+    Write-Host 'Nothing to do: -NoBuild was specified without -RunTests or -CheckShaders.' -ForegroundColor Yellow
 }
 
 if ($RunTests) {
-    if ($Target -eq 'Clean') {
+    if (-not $NoBuild -and $Target -eq 'Clean') {
         Write-Host 'Skipping tests after Clean target.' -ForegroundColor Yellow
-    } elseif ($Project -notin @('All', 'Tests')) {
+    } elseif (-not $NoBuild -and $Project -notin @('All', 'Tests')) {
         Write-Host "Skipping tests because -Project is '$Project' (use 'All' or 'Tests')." -ForegroundColor Yellow
     } else {
         $testExe = Join-Path $RepoRoot "bin\CommonTests\$Platform\$Config\CommonTests.exe"
@@ -125,8 +134,14 @@ if ($RunTests) {
             throw "Test executable not found at: $testExe"
         }
 
-        Write-Host "Running CommonTests ($Config|$Platform)..." -ForegroundColor Cyan
-        & $testExe
+        $testArgs = @()
+        if (-not [string]::IsNullOrWhiteSpace($TestFilter)) {
+            $testArgs += "--gtest_filter=$TestFilter"
+        }
+
+        $filterNote = if ($testArgs.Count -gt 0) { " [$($testArgs -join ' ')]" } else { '' }
+        Write-Host "Running CommonTests ($Config|$Platform)$filterNote..." -ForegroundColor Cyan
+        & $testExe @testArgs
         if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
         }
@@ -134,9 +149,9 @@ if ($RunTests) {
 }
 
 if ($CheckShaders) {
-    if ($Target -eq 'Clean') {
+    if (-not $NoBuild -and $Target -eq 'Clean') {
         Write-Host 'Skipping shader check after Clean target.' -ForegroundColor Yellow
-    } elseif ($Project -notin @('All', 'Engine')) {
+    } elseif (-not $NoBuild -and $Project -notin @('All', 'Engine')) {
         Write-Host "Skipping shader check because -Project is '$Project' (use 'All' or 'Engine')." -ForegroundColor Yellow
     } else {
         $engineExe = Join-Path $RepoRoot "bin\Engine\$Platform\$Config\Engine.exe"

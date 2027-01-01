@@ -49,6 +49,15 @@ Use the CLI build wrapper from the repository root (`scripts\build.cmd` wraps
 # Build a single project (All | Engine | Math | Tests)
 .\scripts\build.cmd -Project Engine
 .\scripts\build.cmd -Project Tests -RunTests
+.\scripts\build.cmd -NoBuild -RunTests -TestFilter "Matrix*"
+
+# Launch Engine.exe via the shared runner (sets working directory to Engine\ and resolves repo-relative capture paths)
+.\scripts\run.cmd
+.\scripts\run.cmd -Build -Config Debug
+.\scripts\run.cmd -Frames 5 -Capture captures\frame.png
+
+# Open the native WPF launcher frontend (uses scripts\build.ps1 and scripts\run.ps1)
+.\launcher.cmd
 ```
 
 Notes for agents:
@@ -74,6 +83,16 @@ Notes for agents:
   `<ClInclude>` lists. When adding or removing files, update the `.vcxproj`
   (and matching `.vcxproj.filters` when appropriate), and never commit
   machine-specific absolute paths (use `$(ProjectDir)` / `$(SolutionDir)`).
+- **Line endings (CRLF):** all text files in the working tree must use CRLF
+  line endings (matching `.editorconfig` and `.gitattributes`; only `*.sh`
+  files use LF). File-writing tools often emit LF when creating new files,
+  which triggers `LF will be replaced by CRLF` warnings on `git add`. After
+  creating or rewriting text files (especially `.ps1`, `.cmd`, `.xaml`,
+  `.cpp`, `.h`, `.hlsl`), convert LF to CRLF while preserving UTF-8 without
+  BOM (avoid PowerShell 5.1 `Set-Content -Encoding UTF8`, which adds a BOM
+  that breaks `.cmd` scripts) and verify before finishing that no non-`.sh`
+  touched files have bare LF (e.g. `git ls-files --eol` for tracked files, or
+  checking raw bytes for untracked files).
 - Always run `.\scripts\build.cmd -RunTests` after changes and report the
   result. Do not commit or push unless asked.
 
@@ -124,7 +143,7 @@ Notes for agents:
     (in-app RenderDoc capture via `C:\Program Files\RenderDoc\renderdoc.dll`).
 - `CommonTests/`: GoogleTest executable (`CommonTests.exe`), linked against
   `Utility.lib` (`Math`).
-- `scripts/`: CLI build/tooling scripts (`build.ps1`).
+- `scripts/`: CLI build/run scripts (`build.ps1`/`build.cmd`, `run.ps1`/`run.cmd`) and the native WPF launcher (`scripts/launcher/`, launched via root `launcher.cmd`).
 
 ## Frame flow and data flow
 
