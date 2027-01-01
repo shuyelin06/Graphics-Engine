@@ -195,8 +195,6 @@ void VisualSystem::renderPrepare()
 
     scene_manager->update();
 
-    light_manager->pullDatamodelData();
-
     // Prepare managers for data
     light_manager->updateSunDirection(Vector3(0, -1, 0));
     light_manager->updateSunCascades(main_camera.frustum());

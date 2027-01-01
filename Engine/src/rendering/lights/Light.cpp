@@ -2,8 +2,6 @@
 
 #include <assert.h>
 
-#include "datamodel/Object.h"
-
 namespace Engine
 {
 namespace Graphics
@@ -26,8 +24,7 @@ D3D11_VIEWPORT ShadowMapViewport::toD3D11() const
 // Constructor:
 // Initializes a texture resource for use in the shadow mapping. The
 // device is needed to intialize
-ShadowLight::ShadowLight(Object* object, const ShadowMapViewport& view_port)
-    : DMBinding(object)
+ShadowLight::ShadowLight(const ShadowMapViewport& view_port)
 {
     m_world = Matrix4::Identity();
     m_projection = Matrix4::Identity();
@@ -56,12 +53,6 @@ void ShadowLight::uploadGPUData(LightDataGPU& gpuData)
     gpuData.tex_y = shadow_viewport.y;
     gpuData.tex_width = shadow_viewport.width;
     gpuData.tex_height = shadow_viewport.height;
-}
-
-void ShadowLight::pullDatamodelDataImpl(Object* obj)
-{
-    const Matrix4& m_world = obj->getLocalMatrix();
-    setWorldMatrix(m_world);
 }
 
 // Getters:

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../core/TextureAtlas.h"
-#include "datamodel/SceneGraph.h"
 
 #include "rendering/core/Device.h"
 #include "rendering/core/Mesh.h"
@@ -14,8 +13,6 @@
 
 namespace Engine
 {
-using namespace Datamodel;
-
 namespace Graphics
 {
 class VisualSystem;
@@ -86,10 +83,6 @@ class LightManager
                  Device* device,
                  unsigned int atlas_size);
 
-    // Datamodel Handling
-    void pullDatamodelData();
-    void onObjectCreate(Object* object);
-
     // Get the light manager's data
     const std::shared_ptr<Texture> getAtlasTexture(void) const;
 
@@ -102,7 +95,7 @@ class LightManager
     const std::vector<ShadowCaster>& getShadowCasters() const;
 
     // Update the light manager
-    ShadowLight* createShadowLight(Object* object, ShadowMapQuality quality);
+    ShadowLight* createShadowLight(ShadowMapQuality quality);
 
     void updateTimeOfDay(float hours_in_day);
     void updateSunDirection(const Vector3& direction);

@@ -16,8 +16,6 @@ LightManager::LightManager(VisualSystem* visualSystem,
     : visualSystem(visualSystem)
     , shadow_lights()
 {
-    DMLight::ConnectToCreation([this](Object* obj) { onObjectCreate(obj); });
-
     atlas_texture = device->createTexture(
         "Shadow Atlas", TextureLayout::R24_UNORM_G8_UINT,
         TextureUsage::DepthStencil | TextureUsage::ShaderResource, atlas_size,
@@ -31,20 +29,6 @@ LightManager::LightManager(VisualSystem* visualSystem,
 
     ImGuiHelper::RegisterImGuiCallback("Render/Lighting",
                                        [this]() { imGui(); });
-}
-
-// SceneGraph:
-void LightManager::pullDatamodelData()
-{
-    cleanAndPullDatamodelData(shadow_lights);
-}
-
-void LightManager::onObjectCreate(Object* object)
-{
-    if (object->getClassID() == DMLight::ClassID())
-    {
-        shadow_lights.push_back(createShadowLight(object, QUALITY_5));
-    }
 }
 
 // --- Update ---
@@ -165,8 +149,7 @@ const std::vector<ShadowCaster>& LightManager::getShadowCasters() const
 // CreateShadowLight:
 // Creates and returns a shadowed light that can be used in the
 // rendering engine.
-ShadowLight* LightManager::createShadowLight(Object* object,
-                                             ShadowMapQuality quality)
+ShadowLight* LightManager::createShadowLight(ShadowMapQuality quality)
 {
     // Allocate a spot in the ShadowAtlas for our light
     const UINT alloc_index = shadow_atlas->allocateTexture(quality, quality);
@@ -180,7 +163,7 @@ ShadowLight* LightManager::createShadowLight(Object* object,
     shadow_viewport.width = allocation.width;
     shadow_viewport.height = allocation.height;
 
-    ShadowLight* light = new ShadowLight(object, shadow_viewport);
+    ShadowLight* light = new ShadowLight(shadow_viewport);
     shadow_lights.push_back(light);
 
     return light;
@@ -193,11 +176,10 @@ ShadowLight* LightManager::createShadowLight(Object* object,
 void LightManager::createSunLight(ShadowMapQuality quality)
 {
     ShadowLight* lights[SUN_NUM_CASCADES];
-    Object* sun_obj = new Object("Unknown");
 
     for (int i = 0; i < SUN_NUM_CASCADES; i++)
     {
-        ShadowLight* light = createShadowLight(sun_obj, quality);
+        ShadowLight* light = createShadowLight(quality);
         lights[i] = light;
     }
 

@@ -159,10 +159,6 @@ int WINAPI wWinMain(HINSTANCE hInstance,
     createMesh(Vector3(0, 200.f, 0), 250.f);
     createMesh(Vector3(0, -200.f, 0), 250.f);
 
-    DMLight* light = new DMLight();
-    root->addChild(light);
-    light->getTransform().offsetRotation(Vector3(0, 1, 0), 3.f);
-
     // --- TESTING ENVIRONMENT
 
     // ---
@@ -218,8 +214,6 @@ int WINAPI wWinMain(HINSTANCE hInstance,
 #endif
 
         //VisualDebug::DrawPoint(Vector3(0, 0, 0), 2.5f);
-        // Sync datamodel components with the engine systems
-        light->getTransform().offsetRotation(Vector3(0, 1, 0), 0.01f);
 
         // Dispatch Input Data
         input_system.update();

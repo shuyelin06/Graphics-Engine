@@ -1,8 +1,5 @@
 #pragma once
 
-#include "datamodel/DMBinding.h"
-#include "datamodel/objects/DMLight.h"
-
 // TODO: This will be removed once i revisit lights.
 #include "rendering/core/d3d11/Direct3D11.h"
 
@@ -16,8 +13,6 @@
 
 namespace Engine
 {
-using namespace Datamodel;
-
 namespace Graphics
 {
 class ConstantBuffer;
@@ -37,7 +32,7 @@ struct ShadowMapViewport
 // shadows shadow mapping. The "direction" of the light's view is given by the
 // direction of its rotated +Z axis. Lights have a position and rotation in
 // space that defines what regions they light up.
-class ShadowLight : public DMBinding
+class ShadowLight
 {
   protected:
     Color color;
@@ -49,10 +44,8 @@ class ShadowLight : public DMBinding
     float brightness;
     float range;
 
-    void pullDatamodelDataImpl(Object* obj) override;
-
   public:
-    ShadowLight(Object* light, const ShadowMapViewport& view_port);
+    ShadowLight(const ShadowMapViewport& view_port);
     ~ShadowLight();
 
     void uploadGPUData(LightDataGPU& gpuData);
