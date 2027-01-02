@@ -1,5 +1,6 @@
 #include "VisualSystem.h"
 
+#include "RenderScene.h"
 #include "rendering/resources/files/PNGFile.h"
 #include "util/Logging.h"
 #include "util/Profiling.h"
@@ -36,6 +37,8 @@ VisualSystem::VisualSystem(HWND window)
 
     render_manager = RenderManager::create(this);
     postfx_manager = PostFXManager::create(this);
+    render_scene = std::make_unique<RenderScene>(
+        resource_manager.get(), material_manager.get(), render_manager.get());
 
     light_manager = new LightManager(this, device, 4096);
     terrain2D = Terrain2DManager::create(this);
@@ -46,6 +49,8 @@ VisualSystem::VisualSystem(HWND window)
     ImGuiHelper::RegisterImGuiCallback("Profiler",
                                        []() { Profiling::DoProfilerImgui(); });
 }
+
+VisualSystem::~VisualSystem() = default;
 
 void VisualSystem::initializeMainRenderTargets(Device* device,
                                                unsigned int width,
@@ -80,7 +85,8 @@ void VisualSystem::initializeMainRenderTargets(Device* device,
 void VisualSystem::renderPerform()
 {
     // Update Performs
-    terrain2D->updatePerform(main_camera.getPosition(), context.get());
+    terrain2D->updatePerform(render_scene->getMainCamera().getPosition(),
+                             context.get());
 
     beginRenderFrame();
 
@@ -173,16 +179,21 @@ void VisualSystem::endRenderFrame()
     PROFILE_RESET();
 }
 
-void VisualSystem::updateMainCamera(const CameraDesc& desc)
+const Camera& VisualSystem::getMainCamera() const
 {
-    main_camera.update(desc);
+    return render_scene->getMainCamera();
 }
 
-void VisualSystem::renderPrepare()
+void VisualSystem::renderPrepare(const Scene& scene)
 {
+    // Sync lightweight Scene dirty state into renderer subsystems
+    render_scene->sync(scene);
+
+    const Camera& mainCamera = render_scene->getMainCamera();
+
     // Prepare managers for data
     light_manager->updateSunDirection(Vector3(0, -1, 0));
-    light_manager->updateSunCascades(main_camera.frustum());
+    light_manager->updateSunCascades(mainCamera.frustum());
     light_manager->resetShadowCasters();
     light_manager->clusterShadowCasters();
 
@@ -194,15 +205,15 @@ void VisualSystem::renderPrepare()
 
     std::shared_ptr<Texture> target = render_targets->colorMain;
     RenderView mainView;
-    mainView.position = main_camera.getPosition();
-    mainView.zNear = main_camera.getZNear();
-    mainView.direction = main_camera.forward();
-    mainView.zFar = main_camera.getZFar();
-    mainView.mWorldToLocal = main_camera.getWorldToCameraMatrix();
-    mainView.mLocalToFrustum = main_camera.getFrustumMatrix();
+    mainView.position = mainCamera.getPosition();
+    mainView.zNear = mainCamera.getZNear();
+    mainView.direction = mainCamera.forward();
+    mainView.zFar = mainCamera.getZFar();
+    mainView.mWorldToLocal = mainCamera.getWorldToCameraMatrix();
+    mainView.mLocalToFrustum = mainCamera.getFrustumMatrix();
     mainView.viewport =
         Vector4((float)target->getWidth(), (float)target->getHeight(),
-                main_camera.getZNear(), main_camera.getZFar());
+                mainCamera.getZNear(), mainCamera.getZFar());
     mainView.renderTarget = render_targets->colorMainTarget;
     mainView.depthStencil = render_targets->depthTarget;
     render_manager->setMainView(mainView);

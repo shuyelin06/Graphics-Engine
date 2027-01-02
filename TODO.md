@@ -79,16 +79,16 @@ executes rendering (kept read-only on scene state so it can go wide later).
 Remove slices below as they complete.
 
 - [ ] **Slice 2 — `Scene` Frontend, ImGui Editor & Portable Scene Files:**
-  - *Design contract:* `Scene` lives outside `Engine/src/rendering/` (under `Engine/src/scene/`, in `namespace Engine`, zero dependency on `Engine::Graphics`), owned by `Main.cpp`. `VisualSystem::renderPrepare(const Scene&)` is read-only on `Scene` and syncs into a private renderer-side mirror map (`Engine/src/rendering/SceneSync.{h,cpp}`) holding `{ DrawBlockHandle, shared_ptr<Geometry>, shared_ptr<Material> }`. `Main.cpp` calls `scene.clearDirtyState()` right after `renderPrepare(scene)` to clear dirty bits and erase `Removed` tombstones.
+  - *Design contract:* `Scene` lives outside `Engine/src/rendering/` (under `Engine/src/scene/`, in `namespace Engine`, zero dependency on `Engine::Graphics`), owned by `Main.cpp`. `VisualSystem::renderPrepare(const Scene&)` is read-only on `Scene` and each subsystem syncs its slice of `Scene` (starting with `Engine/src/rendering/RenderScene.{h,cpp}` mirroring meshes into `{ DrawBlockHandle, shared_ptr<Geometry>, shared_ptr<Material> }` and owning the main `Camera`). `Main.cpp` calls `scene.clearDirtyState()` right after `renderPrepare(scene)` to clear dirty bits and erase `Removed` tombstones.
   - [x] **Step 1 — `Math::Transform` refactor:** compose `CFrame` + `Vector3 scale`, add `getCFrame()`/`setCFrame(...)`, implement `translationMatrix()`, update `CommonTests`.
   - [x] **Step 2 — Lightweight `Scene` class (`Engine/src/scene/Scene.{h,cpp}`, `MeshEntity.{h,cpp}`, `CameraEntity.{h,cpp}`):**
     - Strongly-typed `MeshEntityHandle` and `CameraEntityHandle` backed by `SlotMap`.
     - `MeshEntity`: `name`, `MeshDesc { path }`, `MaterialDesc { colormap }`, `Math::Transform`, `MeshEntityDirtyFlags` (`None`, `Added`, `Removed`, `MeshDirty`, `MaterialDirty`, `TransformDirty`). Entity mutators set dirty bits; `Scene::removeMesh` marks `Removed` and immediately hides the entity from public queries/iteration until `clearDirtyState()` erases it.
     - `CameraEntity`: `name`, `Math::CFrame`, `fov`, `zNear`, `zFar`, per-entity `dirty` flag; multiple cameras per scene with one `activeCamera` handle (explicit `setActiveCamera`) and `Scene::isCameraDirty()` combining active selection changes with the active camera's dirty flag.
-  - [ ] **Step 3 — Renderer-side `SceneSync` & `Main.cpp` cutover:**
-    - Internal `Engine/src/rendering/SceneSync.{h,cpp}` owned by `VisualSystem`, mirroring `MeshEntityHandle -> { DrawBlockHandle, shared_ptr<Geometry>, shared_ptr<Material> }`.
-    - Handles `Removed`, `Added`/`MeshDirty`/`MaterialDirty` (reloading only dirty resources; no `DrawBlock` if either resource is missing/empty), `TransformDirty` (`updateInstanceData`), and `cameraDirty` (resetting `main_camera` to default `CameraDesc{}` if no active camera).
-    - Wire into `VisualSystem::renderPrepare(const Scene&)`, move `Main.cpp` onto `Scene` + `scene.clearDirtyState()`, and remove direct `ResourceManager`/`MaterialManager`/`RenderManager` calls from `Main.cpp`.
+  - [x] **Step 3 — Renderer-side `RenderScene` & `Main.cpp` cutover:**
+    - Internal `Engine/src/rendering/RenderScene.{h,cpp}` owned by `VisualSystem`, mirroring `MeshEntityHandle -> { DrawBlockHandle, shared_ptr<Geometry>, shared_ptr<Material> }` in a direct-indexed `std::vector` and owning the synced main `Camera`.
+    - Handles `Removed`, `Added`/`MeshDirty`/`MaterialDirty` (reloading only dirty resources; no `DrawBlock` if either resource is missing/empty), `TransformDirty` (`updateInstanceData`), and `isCameraDirty()` (resetting `main_camera` to default `CameraDesc{}` if no active camera).
+    - Wired into `VisualSystem::renderPrepare(const Scene&)`, moved `Main.cpp` onto `Scene` + `scene.clearDirtyState()`, and removed direct `ResourceManager`/`MaterialManager`/`RenderManager` calls from `Main.cpp`.
   - [ ] **Step 4 — ImGui Scene Inspector / Editor** mutating `Scene` via mutators (design round after Step 3).
   - [ ] **Step 5 — Portable Scene File Import/Export & `--scene` CLI/Launcher wiring** (design round after Step 4).
 - [ ] **Slice 3 — Subsystem Readiness & Future Frontends:**

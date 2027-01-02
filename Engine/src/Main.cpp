@@ -38,6 +38,7 @@
 #include "rendering/ImGui.h"
 #include "rendering/VisualDebug.h"
 #include "rendering/VisualSystem.h"
+#include "scene/Scene.h"
 
 #include "util/RenderDoc.h"
 
@@ -123,40 +124,28 @@ int WINAPI wWinMain(HINSTANCE hInstance,
     VisualSystem visual_system = VisualSystem(hwnd);
 
     // --- Create my Scene ---
-    CameraDesc camera_desc;
-    camera_desc.cframe.setPosition(Vector3(0, 75, 0));
-    visual_system.updateMainCamera(camera_desc);
+    Scene scene;
+
+    Math::CFrame initialCameraCFrame;
+    initialCameraCFrame.setPosition(Vector3(0, 75, 0));
+    const CameraEntityHandle mainCamera =
+        scene.createCamera("Main Camera", initialCameraCFrame);
+    scene.setActiveCamera(mainCamera);
 
     FlyCameraController fly_camera;
 
-    // Extra
-    auto createMesh = [&visual_system](const Vector3& position, float scale) {
-        std::shared_ptr<Geometry> mesh =
-            visual_system.getResourceManager()->LoadMeshFromFile(
-                "Macaroni3.gltf");
-        MaterialManager::DefaultMaterialParams materialParams;
-        materialParams.colormap = "MacTex.png";
-        std::shared_ptr<Material> material =
-            visual_system.getMaterialManager()->createMaterial(materialParams);
-
-        DrawBlock drawBlock;
-        drawBlock.initialize(mesh, material);
-        DrawBlockHandle handle =
-            visual_system.getRenderManager()->addDrawBlock(drawBlock);
-
-        InstanceData instanceData{};
-        instanceData.mLocalToWorld = Matrix4::T_Translate(position) *
-                                     Matrix4::T_Scale(scale, scale, scale);
-        instanceData.mNormalTransform =
-            instanceData.mLocalToWorld.inverse().transpose();
-        visual_system.getRenderManager()->updateInstanceData(handle,
-                                                             instanceData);
-        return handle;
+    auto createMacaroni = [&scene](const std::string& name,
+                                   const Vector3& position, float scale) {
+        Math::Transform transform;
+        transform.setPosition(position);
+        transform.setScale(scale, scale, scale);
+        return scene.createMesh(name, MeshDesc{"Macaroni3.gltf"},
+                                MaterialDesc{"MacTex.png"}, transform);
     };
 
-    createMesh(Vector3(0, 0, 0), 250.f);
-    createMesh(Vector3(0, 200.f, 0), 250.f);
-    createMesh(Vector3(0, -200.f, 0), 250.f);
+    createMacaroni("Macaroni Center", Vector3(0, 0, 0), 250.f);
+    createMacaroni("Macaroni Top", Vector3(0, 200.f, 0), 250.f);
+    createMacaroni("Macaroni Bottom", Vector3(0, -200.f, 0), 250.f);
 
     // --- TESTING ENVIRONMENT
 
@@ -197,8 +186,18 @@ int WINAPI wWinMain(HINSTANCE hInstance,
 #if defined(_DEBUG) // ImGui Display
         if (ImGui::BeginMenu("Core"))
         {
-            const Vector3& cam_pos = camera_desc.cframe.getPosition();
-            ImGui::Text("Position: %f %f %f", cam_pos.x, cam_pos.y, cam_pos.z);
+            if (const CameraEntity* activeCamera =
+                    scene.getActiveCameraEntity())
+            {
+                const Vector3& cam_pos =
+                    activeCamera->getCFrame().getPosition();
+                ImGui::Text("Position: %f %f %f", cam_pos.x, cam_pos.y,
+                            cam_pos.z);
+            }
+            else
+            {
+                ImGui::Text("Position: (no active camera)");
+            }
             ImGui::Separator();
             ImGui::Text("FPS: %i", prev_fps_count);
             ImGui::Separator();
@@ -214,10 +213,15 @@ int WINAPI wWinMain(HINSTANCE hInstance,
 
         // Dispatch Input Data
         input_system.update();
-        fly_camera.update(camera_desc.cframe, 1.f / FRAMES_PER_SECOND);
-        visual_system.updateMainCamera(camera_desc);
+        if (CameraEntity* activeCamera = scene.getActiveCameraEntity())
+        {
+            Math::CFrame cframe = activeCamera->getCFrame();
+            fly_camera.update(cframe, 1.f / FRAMES_PER_SECOND);
+            activeCamera->setCFrame(cframe);
+        }
 
-        visual_system.renderPrepare();
+        visual_system.renderPrepare(scene);
+        scene.clearDirtyState();
         visual_system.renderPerform();
         frames_rendered++;
 

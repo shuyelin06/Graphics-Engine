@@ -18,6 +18,8 @@ struct ID3D11DeviceContext;
 
 namespace Engine
 {
+class Scene;
+
 namespace Graphics
 {
 class Texture;
@@ -25,6 +27,7 @@ class Texture;
 class ResourceManager;
 class MaterialManager;
 class PostFXManager;
+class RenderScene;
 class VisualDebug;
 
 struct MainRenderTargets
@@ -65,24 +68,23 @@ class VisualSystem
     std::unique_ptr<MaterialManager> material_manager;
     std::unique_ptr<RenderManager> render_manager;
     std::unique_ptr<PostFXManager> postfx_manager;
+    std::unique_ptr<RenderScene> render_scene;
 
     std::unique_ptr<Terrain2DManager> terrain2D;
     LightManager* light_manager;
-
-    Camera main_camera;
 
     bool wireframeToggle = false;
     uint8_t anisotropicSamples = 4;
 
   public:
     VisualSystem(HWND window);
+    ~VisualSystem();
 
     // Call these functions to render the scene. Renders an entire scene
-    void renderPrepare();
+    void renderPrepare(const Scene& scene);
     void renderPerform();
 
-    void updateMainCamera(const CameraDesc& desc);
-    const Camera& getMainCamera() const { return main_camera; }
+    const Camera& getMainCamera() const;
 
     bool captureMainTargetToPNG(const std::string& filePath);
 
