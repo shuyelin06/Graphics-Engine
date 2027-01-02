@@ -242,6 +242,7 @@
     <ClCompile Include="src\scene\CameraEntity.cpp" />
     <ClCompile Include="src\scene\MeshEntity.cpp" />
     <ClCompile Include="src\scene\Scene.cpp" />
+    <ClCompile Include="src\scene\SceneInspectorImGui.cpp" />
     <ClCompile Include="src\core\DataFilePath.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -317,6 +318,7 @@
     <ClInclude Include="src\scene\CameraEntity.h" />
     <ClInclude Include="src\scene\MeshEntity.h" />
     <ClInclude Include="src\scene\Scene.h" />
+    <ClInclude Include="src\scene\SceneInspectorImGui.h" />
     <ClInclude Include="src\core\DataFilePath.h" />
   </ItemGroup>
   <ItemGroup>

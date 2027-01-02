@@ -10,6 +10,8 @@ namespace ImGuiHelper
 void RegisterImGuiCallback(const std::string& path,
                            std::function<void(void)> callback);
 void RenderImGui();
+bool WantsTextInput();
+bool WantsCaptureMouse();
 } // namespace ImGuiHelper
 
 // Includes the libraries necessary for using ImGui in

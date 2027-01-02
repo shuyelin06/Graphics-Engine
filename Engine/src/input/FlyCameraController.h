@@ -19,7 +19,10 @@ class FlyCameraController
     float prev_y = 0.f;
 
   public:
-    void update(Math::CFrame& cframe, float delta_time);
+    bool update(Math::CFrame& cframe,
+                float delta_time,
+                bool allowKeyboard = true,
+                bool allowMouse = true);
 };
 
 } // namespace Input

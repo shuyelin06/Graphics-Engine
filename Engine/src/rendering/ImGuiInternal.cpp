@@ -56,6 +56,28 @@ void RegisterImGuiCallback(const std::string& path,
 #endif
 }
 
+bool WantsTextInput()
+{
+#if defined(IMGUI_ENABLED)
+    if (ImGui::GetCurrentContext() != nullptr)
+    {
+        return ImGui::GetIO().WantTextInput;
+    }
+#endif
+    return false;
+}
+
+bool WantsCaptureMouse()
+{
+#if defined(IMGUI_ENABLED)
+    if (ImGui::GetCurrentContext() != nullptr)
+    {
+        return ImGui::GetIO().WantCaptureMouse;
+    }
+#endif
+    return false;
+}
+
 #if defined(IMGUI_ENABLED)
 static void traverseNodeHierarchy(ImGuiNode* node)
 {

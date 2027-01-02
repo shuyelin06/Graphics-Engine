@@ -39,6 +39,7 @@
 #include "rendering/VisualDebug.h"
 #include "rendering/VisualSystem.h"
 #include "scene/Scene.h"
+#include "scene/SceneInspectorImGui.h"
 
 #include "util/RenderDoc.h"
 
@@ -125,6 +126,7 @@ int WINAPI wWinMain(HINSTANCE hInstance,
 
     // --- Create my Scene ---
     Scene scene;
+    SceneInspectorImGui scene_inspector(scene);
 
     Math::CFrame initialCameraCFrame;
     initialCameraCFrame.setPosition(Vector3(0, 75, 0));
@@ -213,11 +215,19 @@ int WINAPI wWinMain(HINSTANCE hInstance,
 
         // Dispatch Input Data
         input_system.update();
+
         if (CameraEntity* activeCamera = scene.getActiveCameraEntity())
         {
             Math::CFrame cframe = activeCamera->getCFrame();
-            fly_camera.update(cframe, 1.f / FRAMES_PER_SECOND);
-            activeCamera->setCFrame(cframe);
+            const bool allowKeyboard = !ImGuiHelper::WantsTextInput();
+            const bool allowMouse = !ImGuiHelper::WantsCaptureMouse();
+
+            const bool cframeChanged = fly_camera.update(
+                cframe, 1.f / FRAMES_PER_SECOND, allowKeyboard, allowMouse); 
+            if (cframeChanged)
+            {
+                activeCamera->setCFrame(cframe);
+            }
         }
 
         visual_system.renderPrepare(scene);
